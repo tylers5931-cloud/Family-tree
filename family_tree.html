@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Family Tree</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #F5F0E8;
+    --parchment: #EDE6D6;
+    --ink: #2C2416;
+    --ink-mid: #5A4E3A;
+    --ink-light: #8A7A62;
+    --gold: #B8960C;
+    --gold-light: #D4AF37;
+    --gold-pale: #F0E4A0;
+    --rust: #8B3A1A;
+    --sage: #4A6741;
+    --sage-light: #7A9E72;
+    --deceased-fill: #E8E0D4;
+    --deceased-border: #9A8A72;
+    --living-fill: #F5F0E8;
+    --living-border: #B8960C;
+    --connector: #9A8A72;
+    --shadow: rgba(44,36,22,0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--parchment);
+    font-family: 'EB Garamond', Georgia, serif;
+    color: var(--ink);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Subtle paper texture via repeating SVG pattern */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* HEADER */
+  .header {
+    position: relative;
+    text-align: center;
+    padding: 36px 24px 20px;
+    border-bottom: 1px solid var(--ink-light);
+    background: linear-gradient(180deg, #F8F3E8 0%, var(--parchment) 100%);
+    z-index: 10;
+  }
+
+  .header-ornament {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-bottom: 8px;
+  }
+
+  .ornament-line {
+    flex: 1;
+    max-width: 200px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  }
+
+  .ornament-diamond {
+    width: 8px; height: 8px;
+    background: var(--gold);
+    transform: rotate(45deg);
+  }
+
+  h1 {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 32px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+    line-height: 1.1;
+  }
+
+  .header-subtitle {
+    font-style: italic;
+    color: var(--ink-mid);
+    font-size: 16px;
+    margin-top: 4px;
+  }
+
+  /* TOOLBAR */
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(237,230,214,0.95);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--ink-light);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .search-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 200px;
+    max-width: 320px;
+  }
+
+  .search-wrap svg {
+    position: absolute;
+    left: 10px; top: 50%;
+    transform: translateY(-50%);
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  #search-input {
+    width: 100%;
+    padding: 7px 12px 7px 34px;
+    border: 1px solid var(--ink-light);
+    border-radius: 4px;
+    background: var(--cream);
+    font-family: 'EB Garamond', serif;
+    font-size: 15px;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  #search-input:focus { border-color: var(--gold); }
+
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-left: auto;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--ink-mid);
+  }
+
+  .legend-swatch {
+    width: 16px; height: 16px;
+    border-radius: 3px;
+    border: 1px solid;
+  }
+
+  .legend-swatch.living {
+    background: var(--living-fill);
+    border-color: var(--gold);
+  }
+
+  .legend-swatch.deceased {
+    background: var(--deceased-fill);
+    border-color: var(--deceased-border);
+    opacity: 0.8;
+  }
+
+  .btn-filter {
+    padding: 6px 14px;
+    border: 1px solid var(--ink-light);
+    border-radius: 4px;
+    background: transparent;
+    font-family: 'EB Garamond', serif;
+    font-size: 14px;
+    color: var(--ink-mid);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-filter.active, .btn-filter:hover {
+    background: var(--gold-pale);
+    border-color: var(--gold);
+    color: var(--ink);
+  }
+
+  .btn-zoom {
+    padding: 6px 10px;
+    border: 1px solid var(--ink-light);
+    border-radius: 4px;
+    background: transparent;
+    font-size: 16px;
+    cursor: pointer;
+    color: var(--ink-mid);
+    transition: all 0.2s;
+    line-height: 1;
+  }
+
+  .btn-zoom:hover { background: var(--gold-pale); border-color: var(--gold); color: var(--ink); }
+
+  /* MAIN CANVAS */
+  #canvas-container {
+    position: relative;
+    overflow: hidden;
+    min-height: calc(100vh - 160px);
+    cursor: grab;
+  }
+
+  #canvas-container.dragging { cursor: grabbing; }
+
+  #tree-canvas {
+    position: absolute;
+    top: 0; left: 0;
+    transform-origin: 0 0;
+    padding: 60px;
+  }
+
+  /* GENERATION SECTIONS */
+  .gen-section {
+    position: relative;
+    margin-bottom: 0;
+  }
+
+  .gen-label {
+    position: absolute;
+    left: -50px;
+    top: 50%;
+    transform: translateY(-50%) rotate(-90deg);
+    font-family: 'Playfair Display', serif;
+    font-size: 11px;
+    font-style: italic;
+    color: var(--ink-light);
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+    opacity: 0.7;
+  }
+
+  /* FAMILIES ROW */
+  .families-row {
+    display: flex;
+    gap: 0;
+    align-items: flex-start;
+    position: relative;
+  }
+
+  .family-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  /* COUPLE UNIT */
+  .couple-unit {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    position: relative;
+  }
+
+  .couple-connector {
+    width: 24px;
+    height: 2px;
+    background: var(--gold);
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .couple-connector::before {
+    content: '♦';
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    color: var(--gold);
+    font-size: 8px;
+    line-height: 1;
+  }
+
+  /* PERSON CARD */
+  .person-card {
+    width: 170px;
+    border-radius: 6px;
+    padding: 10px 12px;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.15s, box-shadow 0.15s;
+    flex-shrink: 0;
+  }
+
+  .person-card:hover {
+    transform: translateY(-2px);
+    z-index: 20;
+  }
+
+  .person-card.living {
+    background: var(--living-fill);
+    border: 1.5px solid var(--living-border);
+    box-shadow: 2px 3px 12px var(--shadow), inset 0 1px 0 rgba(255,255,255,0.6);
+  }
+
+  .person-card.deceased {
+    background: var(--deceased-fill);
+    border: 1px solid var(--deceased-border);
+    box-shadow: 1px 2px 8px var(--shadow);
+    opacity: 0.82;
+  }
+
+  .person-card.deceased::after {
+    content: '†';
+    position: absolute;
+    top: 6px; right: 8px;
+    font-size: 13px;
+    color: var(--ink-light);
+    font-family: 'EB Garamond', serif;
+  }
+
+  .person-card.highlighted {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+    opacity: 1 !important;
+  }
+
+  .person-card.dimmed {
+    opacity: 0.3;
+  }
+
+  .person-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--ink);
+    margin-bottom: 4px;
+    padding-right: 14px;
+  }
+
+  .person-card.deceased .person-name {
+    color: var(--ink-mid);
+  }
+
+  .person-dates {
+    font-size: 12px;
+    color: var(--ink-light);
+    font-style: italic;
+    line-height: 1.3;
+  }
+
+  .person-dates .birth-date { color: var(--sage); }
+  .person-dates .death-date { color: var(--rust); }
+
+  .person-place {
+    font-size: 11px;
+    color: var(--ink-light);
+    margin-top: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0.8;
+  }
+
+  /* GENDER INDICATOR */
+  .gender-dot {
+    position: absolute;
+    top: 8px; left: 8px;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    opacity: 0.7;
+  }
+
+  .gender-dot.male { background: #4A6A9A; }
+  .gender-dot.female { background: #9A4A6A; }
+
+  /* CONNECTOR LINES — SVG overlay */
+  .connectors-svg {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    overflow: visible;
+    z-index: 1;
+  }
+
+  .connector-line {
+    stroke: var(--connector);
+    stroke-width: 1.2;
+    fill: none;
+    stroke-dasharray: none;
+  }
+
+  /* CHILDREN BLOCK */
+  .children-connector {
+    width: 2px;
+    background: var(--connector);
+    margin: 0 auto;
+    flex-shrink: 0;
+  }
+
+  .children-spread {
+    display: flex;
+    gap: 12px;
+    position: relative;
+    justify-content: center;
+  }
+
+  /* Horizontal bar above children */
+  .children-bar {
+    height: 2px;
+    background: var(--connector);
+    position: absolute;
+    top: 0;
+  }
+
+  .child-stem {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+
+  .child-stem-line {
+    width: 1.5px;
+    height: 20px;
+    background: var(--connector);
+    flex-shrink: 0;
+  }
+
+  /* TOOLTIP */
+  .tooltip {
+    position: fixed;
+    background: var(--ink);
+    color: var(--cream);
+    padding: 12px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.6;
+    max-width: 280px;
+    z-index: 1000;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.15s, transform 0.15s;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+  }
+
+  .tooltip.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .tooltip-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--gold-light);
+  }
+
+  .tooltip-row {
+    display: flex;
+    gap: 8px;
+    color: rgba(245,240,232,0.8);
+  }
+
+  .tooltip-label {
+    color: var(--gold-light);
+    font-style: italic;
+    min-width: 52px;
+  }
+
+  /* SEARCH RESULTS */
+  .search-results {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: var(--cream);
+    border: 1px solid var(--gold);
+    border-top: none;
+    border-radius: 0 0 6px 6px;
+    max-height: 240px;
+    overflow-y: auto;
+    z-index: 200;
+    box-shadow: 0 8px 20px var(--shadow);
+  }
+
+  .search-result-item {
+    padding: 8px 14px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--parchment);
+    font-size: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .search-result-item:hover { background: var(--gold-pale); }
+
+  .search-result-name { color: var(--ink); }
+
+  .search-result-meta {
+    font-style: italic;
+    color: var(--ink-light);
+    font-size: 12px;
+  }
+
+  /* STATS BAR */
+  .stats-bar {
+    display: flex;
+    gap: 24px;
+    justify-content: center;
+    padding: 8px 20px;
+    background: rgba(44,36,22,0.05);
+    border-bottom: 1px solid var(--ink-light);
+    font-size: 13px;
+    color: var(--ink-mid);
+    font-style: italic;
+  }
+
+  .stat-item strong {
+    font-style: normal;
+    color: var(--ink);
+    font-family: 'Playfair Display', serif;
+  }
+
+  /* BRANCHES LAYOUT — the main tree */
+  #tree-root {
+    position: relative;
+    min-width: 1200px;
+  }
+
+  .generation-row {
+    display: flex;
+    gap: 24px;
+    padding: 0 24px;
+    margin-bottom: 0;
+    position: relative;
+    align-items: flex-start;
+    justify-content: center;
+  }
+
+  .generation-spacer {
+    height: 56px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .gen-title {
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-size: 12px;
+    color: var(--ink-light);
+    letter-spacing: 0.08em;
+    position: absolute;
+    left: 12px;
+    opacity: 0.6;
+  }
+
+  /* FAMILY UNIT with vertical connector */
+  .family-unit {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .family-unit-couple {
+    display: flex;
+    align-items: center;
+    gap: 0;
+  }
+
+  .family-unit-drop {
+    width: 1.5px;
+    background: var(--connector);
+    margin: 0 auto;
+  }
+
+  .family-unit-children {
+    display: flex;
+    gap: 12px;
+    position: relative;
+  }
+
+  /* Decorative page elements */
+  .page-border-top {
+    height: 4px;
+    background: linear-gradient(90deg, transparent, var(--gold), var(--ink), var(--gold), transparent);
+    opacity: 0.4;
+  }
+
+  /* Print / Export hint */
+  .export-hint {
+    text-align: center;
+    padding: 8px;
+    font-size: 12px;
+    color: var(--ink-light);
+    font-style: italic;
+    border-top: 1px solid var(--parchment);
+  }
+
+  @media print {
+    .toolbar, .stats-bar { display: none; }
+    body { background: white; }
+    #canvas-container { overflow: visible; }
+    #tree-canvas { transform: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page-border-top"></div>
+
+<div class="header">
+  <div class="header-ornament">
+    <div class="ornament-line"></div>
+    <div class="ornament-diamond"></div>
+    <div style="font-size:20px; color:var(--gold)">❧</div>
+    <div class="ornament-diamond"></div>
+    <div class="ornament-line"></div>
+  </div>
+  <h1>A Family History</h1>
+  <p class="header-subtitle">The Bloss · Cuidon · Sponsel · Knight · Liske · Hug Lineages — Missouri & Beyond</p>
+</div>
+
+<div class="stats-bar" id="stats-bar">
+  Loading…
+</div>
+
+<div class="toolbar">
+  <div class="search-wrap">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <circle cx="6.5" cy="6.5" r="4.5" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M10 10l3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    <input type="text" id="search-input" placeholder="Search by name…" autocomplete="off">
+    <div class="search-results" id="search-results" style="display:none"></div>
+  </div>
+
+  <button class="btn-filter active" id="filter-all" onclick="setFilter('all')">All</button>
+  <button class="btn-filter" id="filter-living" onclick="setFilter('living')">Living</button>
+  <button class="btn-filter" id="filter-deceased" onclick="setFilter('deceased')">Deceased</button>
+
+  <div style="margin-left:auto; display:flex; gap:6px; align-items:center;">
+    <div class="legend">
+      <div class="legend-item">
+        <div class="legend-swatch living"></div>
+        <span>Living</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-swatch deceased"></div>
+        <span>Deceased †</span>
+      </div>
+    </div>
+    <div style="width:1px;height:20px;background:var(--ink-light);opacity:0.3;margin:0 4px"></div>
+    <button class="btn-zoom" onclick="zoom(-0.15)" title="Zoom out">−</button>
+    <button class="btn-zoom" onclick="zoom(0)" title="Reset zoom">⌂</button>
+    <button class="btn-zoom" onclick="zoom(0.15)" title="Zoom in">+</button>
+  </div>
+</div>
+
+<div id="canvas-container">
+  <div id="tree-canvas">
+    <div id="tree-root"></div>
+  </div>
+</div>
+
+<div class="export-hint">
+  Scroll to explore · Click any person for details · Drag to pan · ± to zoom · For Figma: File → Export as SVG or use browser print (Ctrl/⌘+P)
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// DATA — full family dataset (381 people)
+// ═══════════════════════════════════════════════════════
+</script>
+<script id="family-data-script">
+const PEOPLE = {"QMK4L": {"id": "QMK4L", "name": "Kleinicke", "gender": "Male", "deceased": false, "birth": "Jul 8 1892", "birth_year": 1892, "death": "", "birth_place": "Missouri, USA", "death_place": "", "mother_id": "AT6PD", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "RUTGA": {"id": "RUTGA", "name": "French", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "P6U5R", "partner_name": "Buell French", "ex_partners": [], "children": ["AHHB7"]}, "START": {"id": "START", "name": "Bloss", "gender": "Male", "deceased": false, "birth": "May 2 1907", "birth_year": 1907, "death": "", "birth_place": "Missouri, USA", "death_place": "", "mother_id": null, "father_id": "R5BKN", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "F3556": {"id": "F3556", "name": "\"William\" Johann Fri...", "gender": "Male", "deceased": true, "birth": "May 17 1848", "birth_year": 1848, "death": "Jun 28 1934", "birth_place": "Baden Baden, Germany", "death_place": "St Louis, Missouri", "mother_id": null, "father_id": null, "partner_id": "T8G3H", "partner_name": "Sophia Van Voorn Elstermeyer", "ex_partners": [], "children": ["JV9AK"]}, "NVP0G": {"id": "NVP0G", "name": "(Karl) Charles HEIERT", "gender": "Male", "deceased": true, "birth": "Apr 18 1831", "birth_year": 1831, "death": "Apr 12 1907", "birth_place": "Bayern, Germany", "death_place": "Camp Springs Campbell, Kentucky United States", "mother_id": null, "father_id": null, "partner_id": "G3ZKK", "partner_name": "Dorothea\\Dorathea (Raichal) Reichel", "ex_partners": [], "children": ["NTUPP"]}, "Y7445": {"id": "Y7445", "name": "Abraham Friedrich Bloss", "gender": "Male", "deceased": true, "birth": "Sep 20 1784", "birth_year": 1784, "death": "Aug 7 1850", "birth_place": "Stuttgart, Wuertt.", "death_place": "Württemberg, Germany", "mother_id": "EJWXS", "father_id": "OJK8R", "partner_id": "RVXSX", "partner_name": "Johanne Rosine Bloss", "ex_partners": [], "children": ["YONAJ", "WRNI3", "RVYD7", "TTA37", "BEQ8U", "QEK41", "RVI0V", "SZ773", "YGTFN", "XPS01"]}, "UV065": {"id": "UV065", "name": "Adolph H Kleinecke", "gender": "Male", "deceased": true, "birth": "1892", "birth_year": 1892, "death": "Feb 5 1967", "birth_place": "Saint Louis City, Missouri", "death_place": "Missouri, USA", "mother_id": "AT6PD", "father_id": "SCRPN", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "GPI87": {"id": "GPI87", "name": "Adolph Henry Kleinecke", "gender": "Male", "deceased": true, "birth": "25", "birth_year": 25, "death": "Feb 5 1967", "birth_place": "Missouri, United States of America", "death_place": "Missouri, USA", "mother_id": "AT6PD", "father_id": "SOSF9", "partner_id": "BQYU9", "partner_name": "Margaret Heitz", "ex_partners": ["NJNZI"], "children": ["PM6V9"]}, "K2UJU": {"id": "K2UJU", "name": "Albert Cuidon", "gender": "Male", "deceased": true, "birth": "", "birth_year": null, "death": "Sep 9 1882", "birth_place": "St. Louis, Mo.", "death_place": "St. Louis, Mo.", "mother_id": "NGYZH", "father_id": "SCRP7", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "YM5WZ": {"id": "YM5WZ", "name": "Aline Cvidan", "gender": "Female", "deceased": false, "birth": "1908", "birth_year": 1908, "death": "", "birth_place": "Kentucky", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "VR0GO", "partner_name": "Ruffin Cvidan", "ex_partners": [], "children": []}, "NJNZI": {"id": "NJNZI", "name": "Alta Kleinecke", "gender": "Female", "deceased": false, "birth": "1894", "birth_year": 1894, "death": "", "birth_place": "Illinois", "death_place": "", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": ["GPI87"], "children": []}, "P2ITJ": {"id": "P2ITJ", "name": "Alvey Whitworth", "gender": "", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "FON3R", "partner_name": "Lucy J Whitworth", "ex_partners": [], "children": []}, "L8C88": {"id": "L8C88", "name": "Andreas Tretter", "gender": "Male", "deceased": false, "birth": "Nov 30 1716", "birth_year": 1716, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "OQF5N", "father_id": "ICWIM", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "K2WR4": {"id": "K2WR4", "name": "Andrew Cuidon", "gender": "Male", "deceased": true, "birth": "1873", "birth_year": 1873, "death": "Jun 6 1874", "birth_place": "St. Louis, Mo.", "death_place": "St Louis Mo.", "mother_id": "NGYZH", "father_id": "SCRP7", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "AT6PD": {"id": "AT6PD", "name": "Anna Bloss", "gender": "Female", "deceased": true, "birth": "21", "birth_year": 21, "death": "13", "birth_place": "Missouri, United States of America", "death_place": "Missouri, United States of America", "mother_id": "T14BA", "father_id": "RVI0V", "partner_id": "SOSF9", "partner_name": "Richard Flamme", "ex_partners": ["SCRPN", "Z2RGV", "VPU44"], "children": ["QMK4L", "UV065", "GPI87", "PZAC5"]}, "P47XJ": {"id": "P47XJ", "name": "Anna Wener", "gender": "Female", "deceased": false, "birth": "1900", "birth_year": 1900, "death": "", "birth_place": "Germany", "death_place": "", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": ["WELJJ"], "children": ["BLOY9"]}, "PEJAE": {"id": "PEJAE", "name": "Anna Hockold", "gender": "Female", "deceased": false, "birth": "1895", "birth_year": 1895, "death": "", "birth_place": "Hungary", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "WELJJ", "partner_name": "Martin Rittman", "ex_partners": [], "children": []}, "CD2U5": {"id": "CD2U5", "name": "Anna Barbara Bloss", "gender": "Female", "deceased": true, "birth": "Jul 6 1714", "birth_year": 1714, "death": "Jul 8 1749", "birth_place": "Wuerttemberg, Germany", "death_place": "Wuerttemberg, Germany", "mother_id": "M1OSZ", "father_id": "ASBQE", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "QSMAY": {"id": "QSMAY", "name": "Anna Barbara Günther", "gender": "Female", "deceased": true, "birth": "Apr 23 1699", "birth_year": 1699, "death": "", "birth_place": "Bavaria, Germany", "death_place": "", "mother_id": "J6IRM", "father_id": "FJ2O0", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "OQF5N": {"id": "OQF5N", "name": "Anna Barbara Menzlerin", "gender": "Female", "deceased": true, "birth": "Dec 17 1681", "birth_year": 1681, "death": "Jun 13 1767", "birth_place": "Landau, Rheinland-Pfalz", "death_place": "Rheinland-Pfalz, Deutschland", "mother_id": null, "father_id": null, "partner_id": "ICWIM", "partner_name": "Christopher Tretter", "ex_partners": [], "children": ["L8C88", "CJ4ZS", "CDM72", "M2R9P", "EJ8ME", "DVX9K", "VKGRJ", "NY2ZA", "NFLAD", "SAMB8", "FMR71", "J53EU"]}, "KEP5Z": {"id": "KEP5Z", "name": "Anna Barbara Cuidon", "gender": "Female", "deceased": true, "birth": "Mar 17 1837", "birth_year": 1837, "death": "Feb 5 1838", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "F4SRP", "father_id": "DXNY3", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "M1OSZ": {"id": "M1OSZ", "name": "Anna Barbara Wolff", "gender": "Female", "deceased": false, "birth": "1696", "birth_year": 1696, "death": "", "birth_place": "Baden-Wurttemberg, Deutschland", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "ASBQE", "partner_name": "Johann Christoph Bloss", "ex_partners": [], "children": ["CD2U5", "A385U", "EGLTT", "MER3Y", "HUOLA", "IK488", "N227K", "TUPVP", "A4S90"]}, "A385U": {"id": "A385U", "name": "Anna Christina Bloss", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "M1OSZ", "father_id": "ASBQE", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "XIM78": {"id": "XIM78", "name": "Anna Clara Cuidon", "gender": "Female", "deceased": true, "birth": "Feb 28 1777", "birth_year": 1777, "death": "Jan 4 1780", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "LDQFK", "father_id": "BXBXI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "V55X3": {"id": "V55X3", "name": "Anna Clara Cuidon", "gender": "Female", "deceased": true, "birth": "Feb 28 1784", "birth_year": 1784, "death": "May 22 1788", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "LDQFK", "father_id": "BXBXI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "APY02": {"id": "APY02", "name": "Anna Elisabeth Oberhofer", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "OUMW9", "partner_name": "Petro Rhem", "ex_partners": [], "children": ["YGVUU"]}, "NDNN0": {"id": "NDNN0", "name": "Anna Elisabetha Günther", "gender": "Female", "deceased": true, "birth": "Dec 18 1704", "birth_year": 1704, "death": "May 26 1764", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "J6IRM", "father_id": "FJ2O0", "partner_id": "RI4JR", "partner_name": "Joannis Cuidon", "ex_partners": [], "children": ["AOHRU", "EDF8D", "SO1A4", "MSDQT", "PEQLF", "BXBXI"]}, "PH284": {"id": "PH284", "name": "Anna Joanna Ferrara", "gender": "Female", "deceased": true, "birth": "1743", "birth_year": 1743, "death": "Aug 2 1786", "birth_place": "Pfalz, Bavaria", "death_place": "Pfalz, Bavaria", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": ["BXBXI"], "children": []}, "A6RZ2": {"id": "A6RZ2", "name": "Anna Marg. Reichlen", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "HUOLA", "partner_name": "Christophorus Bloss", "ex_partners": [], "children": []}, "CJ4ZS": {"id": "CJ4ZS", "name": "Anna Margaretha Tretter", "gender": "Female", "deceased": false, "birth": "Jul 30 1711", "birth_year": 1711, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "OQF5N", "father_id": "ICWIM", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "H9NFI": {"id": "H9NFI", "name": "Anna Margaretha Cuidon", "gender": "Female", "deceased": true, "birth": "Aug 1 1720", "birth_year": 1720, "death": "Sep 20 1766", "birth_place": "Rheinland-Pfalz, Germany", "death_place": "Bavaria, Germany", "mother_id": "CPDJN", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "UCRHN": {"id": "UCRHN", "name": "Anna Maria Günther", "gender": "Female", "deceased": true, "birth": "1698", "birth_year": 1698, "death": "Mar 8 1740", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "J6IRM", "father_id": "FJ2O0", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "L4AQ4": {"id": "L4AQ4", "name": "Anna Maria Cuidon", "gender": "Female", "deceased": true, "birth": "Mar 11 1835", "birth_year": 1835, "death": "Apr 27 1837", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "F4SRP", "father_id": "DXNY3", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "OOYTR": {"id": "OOYTR", "name": "Anna Maria Ferara", "gender": "Female", "deceased": true, "birth": "Dec 15 1709", "birth_year": 1709, "death": "1780", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "Sankt Martin", "mother_id": "M39FW", "father_id": "NF6SY", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "M6WQZ": {"id": "M6WQZ", "name": "Anna Maria Cuidon", "gender": "Male", "deceased": false, "birth": "Dec 14 1798", "birth_year": 1798, "death": "", "birth_place": "Bavaria, Germany", "death_place": "", "mother_id": "YGVUU", "father_id": "EAE8Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "CDM72": {"id": "CDM72", "name": "Anna Maria Tretter or Trettor", "gender": "Female", "deceased": true, "birth": "Jan 31 1726", "birth_year": 1726, "death": "1800", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "Baden, Germany", "mother_id": "OQF5N", "father_id": "ICWIM", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "AOHRU": {"id": "AOHRU", "name": "Anna Maria Cuidon", "gender": "Female", "deceased": true, "birth": "Sep 19 1736", "birth_year": 1736, "death": "Feb 25 1739", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "NDNN0", "father_id": "RI4JR", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "EDF8D": {"id": "EDF8D", "name": "Anna Maria Cuidon", "gender": "Female", "deceased": true, "birth": "Aug 30 1739", "birth_year": 1739, "death": "Sep 23 1786", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "NDNN0", "father_id": "RI4JR", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "J6IRM": {"id": "J6IRM", "name": "Anna Ursula Kühn", "gender": "Female", "deceased": true, "birth": "1673", "birth_year": 1673, "death": "Oct 17 1745", "birth_place": "", "death_place": "Bavaria, Germany", "mother_id": null, "father_id": null, "partner_id": "FJ2O0", "partner_name": "Lorenz Günther", "ex_partners": [], "children": ["QSMAY", "NDNN0", "UCRHN", "YXU0C", "IBUPK", "P6L8F", "ILX2T", "HE9TV"]}, "EGLTT": {"id": "EGLTT", "name": "Anna Waldburga Bloss", "gender": "Female", "deceased": true, "birth": "", "birth_year": null, "death": "Apr 2 1728", "birth_place": "", "death_place": "Wurttemberg, Germany", "mother_id": "M1OSZ", "father_id": "ASBQE", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "PC8TF": {"id": "PC8TF", "name": "Annie Sponsel", "gender": "Female", "deceased": true, "birth": "1874", "birth_year": 1874, "death": "Jul 5 1953", "birth_place": "Kentucky", "death_place": "Kentucky, United States of America", "mother_id": null, "father_id": null, "partner_id": "VBLII", "partner_name": "Christopher John Sponsel", "ex_partners": [], "children": ["HHH6X", "LGB33", "DPAZ4", "LBD31", "IF2MS"]}, "A98TW": {"id": "A98TW", "name": "Armin W Rosin", "gender": "Male", "deceased": false, "birth": "Aug 26 1895", "birth_year": 1895, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": null, "father_id": "R5BKN", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "JT3EK": {"id": "JT3EK", "name": "Arthur D Kelting", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "CGJ2Q", "partner_name": "Edith M Miller", "ex_partners": [], "children": []}, "GYJU7": {"id": "GYJU7", "name": "Arthur T Donovan", "gender": "Male", "deceased": true, "birth": "1929", "birth_year": 1929, "death": "7", "birth_place": "Missouri, United States of America", "death_place": "Missouri, United States of America", "mother_id": null, "father_id": null, "partner_id": "ZG6F6", "partner_name": "Doris Ann Bloss", "ex_partners": ["GFBNL"], "children": []}, "WVCCQ": {"id": "WVCCQ", "name": "Arvil Cook", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "UWFWE", "partner_name": "Lula Cook", "ex_partners": [], "children": ["F9T2Y"]}, "E44M8": {"id": "E44M8", "name": "Arvil D Cook", "gender": "Male", "deceased": false, "birth": "1901", "birth_year": 1901, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "BH2DI", "partner_name": "Lula Cook", "ex_partners": [], "children": ["L6QAF", "ASQHX", "PVYOZ", "IMM82", "SFXTR", "G1VJ5", "YOINW", "TASXY"]}, "EKAX0": {"id": "EKAX0", "name": "Audrey Lunetta Cuidon", "gender": "Female", "deceased": true, "birth": "Aug 12 1922", "birth_year": 1922, "death": "Mar 8 2001", "birth_place": "St Louis, Missouri", "death_place": "Missouri, USA", "mother_id": "U7Q4U", "father_id": "DWQMX", "partner_id": "XTCWZ", "partner_name": "Lester Wilson Kelting", "ex_partners": ["BLOY9"], "children": ["V3NLT"]}, "N2EWT": {"id": "N2EWT", "name": "August Bloss", "gender": "Male", "deceased": true, "birth": "May 18 1902", "birth_year": 1902, "death": "Aug 19 1937", "birth_place": "ST LOUIS MO", "death_place": "Missouri, USA", "mother_id": "WF6SR", "father_id": "R5BKN", "partner_id": null, "partner_name": null, "ex_partners": ["QFN2C"], "children": ["ZG6F6", "K7X83", "VTXM1", "Y9DRI", "CJ65E", "PKPZK"]}, "YONAJ": {"id": "YONAJ", "name": "August Glaser", "gender": "Male", "deceased": false, "birth": "15", "birth_year": 15, "death": "", "birth_place": "", "death_place": "", "mother_id": "RVXSX", "father_id": "Y7445", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "LLHV3": {"id": "LLHV3", "name": "Augusta Ebensberger", "gender": "Female", "deceased": true, "birth": "1838", "birth_year": 1838, "death": "Aug 27 1916", "birth_place": "Darmstadt", "death_place": "Missouri, USA", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": ["RVI0V"], "children": ["CTBRR", "KVN5V"]}, "R8N7N": {"id": "R8N7N", "name": "Baldazer Kraeger", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "Germany", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "ILK4F", "partner_name": "Magdalena Kräger", "ex_partners": [], "children": ["T14BA"]}, "HJUV0": {"id": "HJUV0", "name": "Barbara Cuidon", "gender": "Female", "deceased": true, "birth": "Mar 10 1842", "birth_year": 1842, "death": "Jun 16 1842", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "F4SRP", "father_id": "DXNY3", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "US5U9": {"id": "US5U9", "name": "Barbara Schlehuber", "gender": "Female", "deceased": true, "birth": "Jan 4 1846", "birth_year": 1846, "death": "Jan 21 1921", "birth_place": "Germany", "death_place": "Pennsylvania, USA", "mother_id": "UMB0U", "father_id": "E4M55", "partner_id": "BO597", "partner_name": "Lewis Schlelhiber", "ex_partners": [], "children": ["BKFJG", "UVLV7"]}, "M39FW": {"id": "M39FW", "name": "Barbara", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "NF6SY", "partner_name": "Caspar Baptista Ferara", "ex_partners": [], "children": ["OOYTR", "NKV6L", "BPBOQ", "HR3H9", "NHCUV", "RB6J7", "LABSV", "M3S8Y", "NY3S4"]}, "VCDXH": {"id": "VCDXH", "name": "Beatrice Shelton", "gender": "Female", "deceased": true, "birth": "Feb 28 1927", "birth_year": 1927, "death": "Jan 23 2016", "birth_place": "DeSoto mo", "death_place": "Missouri, USA", "mother_id": null, "father_id": null, "partner_id": "K1OXU", "partner_name": "Lester charles Gibbs", "ex_partners": [], "children": ["EUD4E"]}, "TKG8D": {"id": "TKG8D", "name": "Benjamin Franklin Hoopingarner", "gender": "", "deceased": true, "birth": "May 16 1874", "birth_year": 1874, "death": "28", "birth_place": "Indiana, United States of America", "death_place": "Indiana, United States of America", "mother_id": null, "father_id": null, "partner_id": "R3KVE", "partner_name": "Nellie M. Hoopingarner", "ex_partners": [], "children": ["ZE45K"]}, "LXEYX": {"id": "LXEYX", "name": "Bernice Walsch", "gender": "Female", "deceased": false, "birth": "1925", "birth_year": 1925, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "WH7KP", "father_id": "CJG2Q", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "IGF1R": {"id": "IGF1R", "name": "Bernice M. Bloss", "gender": "Female", "deceased": true, "birth": "7", "birth_year": 7, "death": "12", "birth_place": "Missouri", "death_place": "Missouri, USA", "mother_id": "GFANH", "father_id": "RBVPD", "partner_id": null, "partner_name": null, "ex_partners": ["VTXM1", "UTY1C"], "children": ["YNCFX", "AC1UD", "YU400"]}, "SWTCU": {"id": "SWTCU", "name": "Bertha Whitworth", "gender": "Female", "deceased": false, "birth": "1900", "birth_year": 1900, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "FON3R", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "IZOI5": {"id": "IZOI5", "name": "Bertha Bloss", "gender": "Female", "deceased": true, "birth": "1866", "birth_year": 1866, "death": "10", "birth_place": "Missouri", "death_place": "Missouri, USA", "mother_id": "T14BA", "father_id": "RVI0V", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "W64OB": {"id": "W64OB", "name": "Bertha Lydia Kitrell", "gender": "Female", "deceased": true, "birth": "Apr 6 1902", "birth_year": 1902, "death": "Nov 18 1968", "birth_place": "Malden Dunklin Missouri", "death_place": "Missouri, USA", "mother_id": null, "father_id": null, "partner_id": "VMO7Y", "partner_name": "John Knight", "ex_partners": [], "children": ["FBGR5", "GR01I", "K7LTY", "H1OEG", "IVWUL", "NUV7S", "YIO7B"]}, "YNCFX": {"id": "YNCFX", "name": "Bettye Hefele", "gender": "", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "IGF1R", "father_id": "VTXM1", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "FBGR5": {"id": "FBGR5", "name": "Billie Joe Knight", "gender": "Male", "deceased": true, "birth": "1934", "birth_year": 1934, "death": "2019", "birth_place": "Missouri", "death_place": "MO", "mother_id": "W64OB", "father_id": "VMO7Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "P6U5R": {"id": "P6U5R", "name": "Buell French", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "RUTGA", "partner_name": "French", "ex_partners": [], "children": ["AHHB7"]}, "WRNI3": {"id": "WRNI3", "name": "Carl Wilhelm Glaser", "gender": "Male", "deceased": false, "birth": "Jan 19 1824", "birth_year": 1824, "death": "", "birth_place": "", "death_place": "", "mother_id": "RVXSX", "father_id": "Y7445", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "NF6SY": {"id": "NF6SY", "name": "Caspar Baptista Ferara", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "M39FW", "partner_name": "Barbara", "ex_partners": [], "children": ["OOYTR", "NKV6L", "BPBOQ", "HR3H9", "NHCUV", "RB6J7", "LABSV", "M3S8Y", "NY3S4"]}, "PHULD": {"id": "PHULD", "name": "Catharan Spenser", "gender": "Female", "deceased": false, "birth": "1856", "birth_year": 1856, "death": "", "birth_place": "Ohio", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "ZTIP8", "partner_name": "Lemiul Spenser", "ex_partners": [], "children": ["ROYBP"]}, "HBQ42": {"id": "HBQ42", "name": "Catharina Francisca Ferrara", "gender": "Female", "deceased": true, "birth": "Sep 13 1738", "birth_year": 1738, "death": "Jun 25 1786", "birth_place": "Maikammer", "death_place": "Maikammer", "mother_id": "SAMB8", "father_id": "BPBOQ", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "WH7KP": {"id": "WH7KP", "name": "Celestine Walsch", "gender": "Female", "deceased": false, "birth": "1895", "birth_year": 1895, "death": "", "birth_place": "Illinois", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "CJG2Q", "partner_name": "Otto Walsch", "ex_partners": [], "children": ["LXEYX", "GKSG7", "S0GB9", "XDEMQ", "MN05B"]}, "DS11J": {"id": "DS11J", "name": "Charles Liske", "gender": "Male", "deceased": false, "birth": "1914", "birth_year": 1914, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "HXS59", "father_id": "V5LCL", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "LQQQ9": {"id": "LQQQ9", "name": "Charles Kelting", "gender": "Male", "deceased": false, "birth": "1894", "birth_year": 1894, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "NFF0H", "partner_name": "Clara Kelting", "ex_partners": [], "children": ["D915N", "XTCWZ", "YFMP4"]}, "D915N": {"id": "D915N", "name": "Charles Kelting", "gender": "Male", "deceased": false, "birth": "1923", "birth_year": 1923, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "NFF0H", "father_id": "LQQQ9", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "ADO6Q": {"id": "ADO6Q", "name": "Charles Fischer Jr.", "gender": "Male", "deceased": true, "birth": "1906", "birth_year": 1906, "death": "Jul 16 1964", "birth_place": "Ohio", "death_place": "Ohio, USA", "mother_id": null, "father_id": null, "partner_id": "LBD31", "partner_name": "Madolin Sponsel", "ex_partners": [], "children": []}, "EJWXS": {"id": "EJWXS", "name": "Christiana Margaretha Kraft", "gender": "Female", "deceased": true, "birth": "Jun 22 1748", "birth_year": 1748, "death": "Nov 28 1820", "birth_place": "Baden-Wuerttemberg, Germany", "death_place": "Wuerttemburg, Germany", "mother_id": null, "father_id": null, "partner_id": "OJK8R", "partner_name": "Johann Philipp Bloss", "ex_partners": [], "children": ["Y7445", "CYBE1", "GUZ1Z", "X0DHU", "SW5CL", "S3GNN", "E90CV"]}, "CYBE1": {"id": "CYBE1", "name": "Christiane Margarethe Bloss", "gender": "Female", "deceased": true, "birth": "Nov 2 1786", "birth_year": 1786, "death": "1821", "birth_place": "Wuerttemberg, Germany", "death_place": "Wuerttemberg, Germany", "mother_id": "EJWXS", "father_id": "OJK8R", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "C3CZO": {"id": "C3CZO", "name": "Christiane Wilhelmine Dinkelacker", "gender": "Female", "deceased": true, "birth": "Feb 18 1828", "birth_year": 1828, "death": "19", "birth_place": "Baden Wurttemberg, Allemagne", "death_place": "Valparaíso, Chili", "mother_id": "TTRAJ", "father_id": "NYBP3", "partner_id": "YGTFN", "partner_name": "Johann Friedrich Bloss", "ex_partners": [], "children": ["K86FZ", "DXJ0U"]}, "MER3Y": {"id": "MER3Y", "name": "Christoph Friderich Bloss", "gender": "Male", "deceased": false, "birth": "Apr 12 1732", "birth_year": 1732, "death": "", "birth_place": "Wurtt, GER", "death_place": "", "mother_id": "M1OSZ", "father_id": "ASBQE", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "Z9N2U": {"id": "Z9N2U", "name": "Christoph Friderich Bloss", "gender": "Male", "deceased": true, "birth": "Mar 5 1748", "birth_year": 1748, "death": "Sep 7 1829", "birth_place": "Wurtt, GER", "death_place": "Wurttemberg, Germany", "mother_id": "IJB82", "father_id": "TUPVP", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "Z6HWQ": {"id": "Z6HWQ", "name": "Christoph Friedrich Kaechelen", "gender": "Male", "deceased": true, "birth": "Feb 12 1779", "birth_year": 1779, "death": "May 20 1839", "birth_place": "Wurttemberg, Germany", "death_place": "Wurttemberg, Germany", "mother_id": null, "father_id": null, "partner_id": "X0DHU", "partner_name": "Heinrica Regina Bloss", "ex_partners": [], "children": []}, "ICWIM": {"id": "ICWIM", "name": "Christopher Tretter", "gender": "Male", "deceased": true, "birth": "", "birth_year": null, "death": "Nov 17 1744", "birth_place": "Rheinland-Pfalz, Deutschland", "death_place": "Rhineland-Palatinate, Germany", "mother_id": null, "father_id": null, "partner_id": "OQF5N", "partner_name": "Anna Barbara Menzlerin", "ex_partners": [], "children": ["L8C88", "CJ4ZS", "CDM72", "M2R9P", "EJ8ME", "DVX9K", "VKGRJ", "NY2ZA", "NFLAD", "SAMB8", "FMR71", "J53EU"]}, "VBLII": {"id": "VBLII", "name": "Christopher John Sponsel", "gender": "Male", "deceased": true, "birth": "28", "birth_year": 28, "death": "17", "birth_place": "Maryland", "death_place": "Ohio, USA", "mother_id": "UMB0U", "father_id": "E4M55", "partner_id": "PC8TF", "partner_name": "Annie Sponsel", "ex_partners": [], "children": ["HHH6X", "LGB33", "DPAZ4", "LBD31", "IF2MS"]}, "HUOLA": {"id": "HUOLA", "name": "Christophorus Bloss", "gender": "Male", "deceased": false, "birth": "Oct 26 1718", "birth_year": 1718, "death": "", "birth_place": "Wurtt, GER", "death_place": "", "mother_id": "M1OSZ", "father_id": "ASBQE", "partner_id": "A6RZ2", "partner_name": "Anna Marg. Reichlen", "ex_partners": [], "children": []}, "NFF0H": {"id": "NFF0H", "name": "Clara Kelting", "gender": "Female", "deceased": false, "birth": "1902", "birth_year": 1902, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "LQQQ9", "partner_name": "Charles Kelting", "ex_partners": [], "children": ["D915N", "XTCWZ", "YFMP4"]}, "VOHLM": {"id": "VOHLM", "name": "Clara Apollonia Ferara", "gender": "Female", "deceased": false, "birth": "Dec 27 1747", "birth_year": 1747, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "SAMB8", "father_id": "BPBOQ", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "ENEJD": {"id": "ENEJD", "name": "Clemente Otto Baesler", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "DXJ0U", "partner_name": "Olga Wilhelmine Bloss", "ex_partners": [], "children": []}, "EUD4E": {"id": "EUD4E", "name": "Connie Rittman", "gender": "Female", "deceased": false, "birth": "1946", "birth_year": 1946, "death": "", "birth_place": "", "death_place": "", "mother_id": "VCDXH", "father_id": "K1OXU", "partner_id": "V3NLT", "partner_name": "William  Jr Rittman Jr", "ex_partners": [], "children": ["RGSZU", "S488N"]}, "MFSAA": {"id": "MFSAA", "name": "Connie S Rittman", "gender": "Female", "deceased": false, "birth": "May 1946", "birth_year": 1946, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "H487I": {"id": "H487I", "name": "Dana Deeney", "gender": "Female", "deceased": true, "birth": "Aug 6 1934", "birth_year": 1934, "death": "Nov 11 1997", "birth_place": "ST LOUIS MO", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "CJ65E", "partner_name": "GERALD ROBERT  Sr Bloss Sr", "ex_partners": [], "children": ["XETAG", "SFIJ7"]}, "HHH6X": {"id": "HHH6X", "name": "Daniel Sponsel", "gender": "Male", "deceased": true, "birth": "1902", "birth_year": 1902, "death": "Feb 5 1997", "birth_place": "Kentucky", "death_place": "", "mother_id": "PC8TF", "father_id": "VBLII", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "UUK22": {"id": "UUK22", "name": "Deborah Bowman", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "Q92RV", "father_id": "ROG8H", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "L6QAF": {"id": "L6QAF", "name": "Delores Cook", "gender": "Female", "deceased": false, "birth": "1937", "birth_year": 1937, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "BH2DI", "father_id": "E44M8", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "UTY1C": {"id": "UTY1C", "name": "Dempsey Phegley", "gender": "", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": ["IGF1R"], "children": []}, "GR01I": {"id": "GR01I", "name": "Donald Lee Knight", "gender": "Male", "deceased": true, "birth": "1936", "birth_year": 1936, "death": "1998", "birth_place": "Missouri", "death_place": "", "mother_id": "W64OB", "father_id": "VMO7Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "IYSS7": {"id": "IYSS7", "name": "Donna Stroot", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "Q92RV", "father_id": "ROG8H", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "WEGHC": {"id": "WEGHC", "name": "Donna Bloss", "gender": "", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "KHHFK", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "ZG6F6": {"id": "ZG6F6", "name": "Doris Ann Bloss", "gender": "Female", "deceased": true, "birth": "12", "birth_year": 12, "death": "3", "birth_place": "Missouri, United States of America", "death_place": "Missouri, United States of America", "mother_id": "QFN2C", "father_id": "N2EWT", "partner_id": "GYJU7", "partner_name": "Arthur T Donovan", "ex_partners": ["XDEMQ"], "children": ["C5WN0"]}, "G3ZKK": {"id": "G3ZKK", "name": "Dorothea\\Dorathea (Raichal) Reichel", "gender": "Female", "deceased": true, "birth": "25", "birth_year": 25, "death": "Mar 7 1915", "birth_place": "Bayern, Germany", "death_place": "Kentucky, United States", "mother_id": null, "father_id": null, "partner_id": "NVP0G", "partner_name": "(Karl) Charles HEIERT", "ex_partners": [], "children": ["NTUPP"]}, "FPWTQ": {"id": "FPWTQ", "name": "Dorothy R Kaufmann", "gender": "Female", "deceased": true, "birth": "31", "birth_year": 31, "death": "12", "birth_place": "Missouri", "death_place": "", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "T1YEU": {"id": "T1YEU", "name": "Earl John Spansel", "gender": "", "deceased": false, "birth": "Jul 1 1899", "birth_year": 1899, "death": "", "birth_place": "", "death_place": "", "mother_id": "UMB0U", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "CGJ2Q": {"id": "CGJ2Q", "name": "Edith M Miller", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "JT3EK", "partner_name": "Arthur D Kelting", "ex_partners": [], "children": []}, "PWZKY": {"id": "PWZKY", "name": "Edward Duane  Jr. Kaufmann Jr.", "gender": "Male", "deceased": false, "birth": "Feb 9 1962", "birth_year": 1962, "death": "", "birth_place": "St . Louis, Mo.", "death_place": "", "mother_id": "PKPZK", "father_id": "QM7H4", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "QM7H4": {"id": "QM7H4", "name": "Edward Duane  Sr Kaufmann Sr", "gender": "Male", "deceased": true, "birth": "Jul 30 1934", "birth_year": 1934, "death": "Jun 9 2024", "birth_place": "Missouri, USA", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "PKPZK", "partner_name": "Fay Winifred Kaufmann", "ex_partners": [], "children": ["PWZKY", "H5M6C", "X4VCL"]}, "FOIVM": {"id": "FOIVM", "name": "Edward W. Biesk", "gender": "", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "QFN2C", "partner_name": "Ruth Elizabeth Cuidon", "ex_partners": [], "children": []}, "K88DL": {"id": "K88DL", "name": "Elden Moran", "gender": "Male", "deceased": false, "birth": "1922", "birth_year": 1922, "death": "", "birth_place": "Arkansas", "death_place": "", "mother_id": "GFANH", "father_id": "RBVPD", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "RVYD7": {"id": "RVYD7", "name": "Elisabeth Margarete Bloss", "gender": "Female", "deceased": true, "birth": "Jan 13 1829", "birth_year": 1829, "death": "Feb 6 1822", "birth_place": "Fellbach", "death_place": "", "mother_id": "RVXSX", "father_id": "Y7445", "partner_id": "SICNX", "partner_name": "Jacob Friedrich Widmaier", "ex_partners": [], "children": []}, "NFQJA": {"id": "NFQJA", "name": "Elisabetha Cuidon", "gender": "Female", "deceased": true, "birth": "Sep 11 1844", "birth_year": 1844, "death": "Oct 21 1844", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "F4SRP", "father_id": "DXNY3", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "TTA37": {"id": "TTA37", "name": "Elisabetha Margaretha Glaser", "gender": "Female", "deceased": true, "birth": "23", "birth_year": 23, "death": "6", "birth_place": "", "death_place": "", "mother_id": "RVXSX", "father_id": "Y7445", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "BEQ8U": {"id": "BEQ8U", "name": "Elisabethe Katharine Rinker", "gender": "Female", "deceased": false, "birth": "Nov 17 1818", "birth_year": 1818, "death": "", "birth_place": "", "death_place": "", "mother_id": "RVXSX", "father_id": "Y7445", "partner_id": "ULCAY", "partner_name": "Johann Christian Rinker", "ex_partners": [], "children": []}, "WEB3Q": {"id": "WEB3Q", "name": "Elizabeth Cuidon", "gender": "", "deceased": true, "birth": "8", "birth_year": 8, "death": "6", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": ["RF513"], "children": []}, "MXV5X": {"id": "MXV5X", "name": "Ella Burkhardt", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "T6EC1", "partner_name": "John H Kaufman", "ex_partners": [], "children": []}, "Z4JSZ": {"id": "Z4JSZ", "name": "Elmer Sylvester Miller", "gender": "Male", "deceased": false, "birth": "Jun 17 1894", "birth_year": 1894, "death": "", "birth_place": "St Louis, Missouri", "death_place": "", "mother_id": "SAYY7", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "K7LTY": {"id": "K7LTY", "name": "Emma Sue Knight", "gender": "Female", "deceased": true, "birth": "Jun 15 1930", "birth_year": 1930, "death": "Dec 7 2004", "birth_place": "Michigan, USA", "death_place": "Missouri, USA", "mother_id": "W64OB", "father_id": "VMO7Y", "partner_id": "VTXM1", "partner_name": "Thomas Roy Blass", "ex_partners": [], "children": []}, "GKSG7": {"id": "GKSG7", "name": "Emmet Walsch", "gender": "Male", "deceased": false, "birth": "1918", "birth_year": 1918, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "WH7KP", "father_id": "CJG2Q", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "LGB33": {"id": "LGB33", "name": "Eva Sponsel", "gender": "Female", "deceased": false, "birth": "1912", "birth_year": 1912, "death": "", "birth_place": "Kentucky", "death_place": "", "mother_id": "PC8TF", "father_id": "VBLII", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "I7YM0": {"id": "I7YM0", "name": "Evert Whitworth", "gender": "Male", "deceased": false, "birth": "1904", "birth_year": 1904, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "FON3R", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "MZGFO": {"id": "MZGFO", "name": "Ferdinand G Remstedt", "gender": "", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "YFMP4", "partner_name": "Lorraine Kelting", "ex_partners": [], "children": []}, "GO2LU": {"id": "GO2LU", "name": "Fern Alice Bloss (Brandt)", "gender": "Female", "deceased": true, "birth": "Aug 18 1925", "birth_year": 1925, "death": "Feb 2 1989", "birth_place": "St Louis, Missouri", "death_place": "Missouri, USA", "mother_id": "JV9AK", "father_id": "R6PL5", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "TDRV4": {"id": "TDRV4", "name": "Florence Fret", "gender": "", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "KMXG6", "father_id": "RF513", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "JX980": {"id": "JX980", "name": "Francis Peter Cuidon", "gender": "Male", "deceased": true, "birth": "Dec 2 1781", "birth_year": 1781, "death": "Jun 20 1861", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "LDQFK", "father_id": "BXBXI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "F9VJX": {"id": "F9VJX", "name": "Francis Peter Cuidon", "gender": "Male", "deceased": true, "birth": "Jan 19 1780", "birth_year": 1780, "death": "Feb 6 1781", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "LDQFK", "father_id": "BXBXI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "NTV1Y": {"id": "NTV1Y", "name": "Frank A. Sponsel", "gender": "Male", "deceased": true, "birth": "Oct 27 1885", "birth_year": 1885, "death": "Jan 3 1924", "birth_place": "Missouri, USA", "death_place": "Missouri, USA", "mother_id": "UZUNU", "father_id": "C4WXR", "partner_id": "YROGY", "partner_name": "Mildred G. Neibert", "ex_partners": [], "children": ["EBMF7"]}, "HVBZ5": {"id": "HVBZ5", "name": "Franz Josef Cuidon", "gender": "Male", "deceased": false, "birth": "May 22 1804", "birth_year": 1804, "death": "", "birth_place": "Bavaria, Germany", "death_place": "", "mother_id": "YGVUU", "father_id": "EAE8Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "Z2COX": {"id": "Z2COX", "name": "Franz Josef Cuidon", "gender": "Male", "deceased": true, "birth": "Mar 16 1806", "birth_year": 1806, "death": "Nov 5 1864", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "YGVUU", "father_id": "EAE8Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "UZ0MS": {"id": "UZ0MS", "name": "Franz Josef Cuidon", "gender": "Male", "deceased": false, "birth": "May 22 1804", "birth_year": 1804, "death": "", "birth_place": "Bavaria, Germany", "death_place": "", "mother_id": "YGVUU", "father_id": "EAE8Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "G03DW": {"id": "G03DW", "name": "Frederick Sponsel", "gender": "Male", "deceased": true, "birth": "Feb 1891", "birth_year": 1891, "death": "Sep 30 1927", "birth_place": "Missouri, USA", "death_place": "Missouri, USA", "mother_id": "UZUNU", "father_id": "C4WXR", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "MQI9J": {"id": "MQI9J", "name": "Friderich David Bloss", "gender": "Male", "deceased": false, "birth": "Oct 26 1755", "birth_year": 1755, "death": "", "birth_place": "Wurtt, GER", "death_place": "", "mother_id": "IJB82", "father_id": "TUPVP", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "GUZ1Z": {"id": "GUZ1Z", "name": "Friederika Bloss", "gender": "Female", "deceased": false, "birth": "Nov 8 1789", "birth_year": 1789, "death": "", "birth_place": "Stuttgart, Wuertt.", "death_place": "", "mother_id": "EJWXS", "father_id": "OJK8R", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "A3SI1": {"id": "A3SI1", "name": "Fritz Cuidon", "gender": "Male", "deceased": true, "birth": "1878", "birth_year": 1878, "death": "Jan 13 1883", "birth_place": "St. Louis, Mo.", "death_place": "St Louis Mo.", "mother_id": "NGYZH", "father_id": "SCRP7", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "KFSUK": {"id": "KFSUK", "name": "Fritz Spansel", "gender": "Male", "deceased": false, "birth": "1865", "birth_year": 1865, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "UMB0U", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "NN9C2": {"id": "NN9C2", "name": "Gabriele Ferrarae", "gender": "Male", "deceased": false, "birth": "Nov 22 1748", "birth_year": 1748, "death": "", "birth_place": "Maikammer", "death_place": "", "mother_id": "SAMB8", "father_id": "BPBOQ", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "GWZSS": {"id": "GWZSS", "name": "Garry Viviano", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "Q92RV", "father_id": "ROG8H", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "XV79P": {"id": "XV79P", "name": "Gary Cuidon", "gender": "Male", "deceased": false, "birth": "1949", "birth_year": 1949, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": null, "father_id": "EAIFY", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "V2BOG": {"id": "V2BOG", "name": "Gary Cui-don", "gender": "", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "R6X8S", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "SO1A4": {"id": "SO1A4", "name": "Georg Cuidon", "gender": "Male", "deceased": true, "birth": "Dec 11 1733", "birth_year": 1733, "death": "Aug 31 1768", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "NDNN0", "father_id": "RI4JR", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "ZPJMU": {"id": "ZPJMU", "name": "George Hug", "gender": "Male", "deceased": false, "birth": "1861", "birth_year": 1861, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "GU0NG", "father_id": "V1ATC", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "C4WXR": {"id": "C4WXR", "name": "George Sponsel", "gender": "Male", "deceased": true, "birth": "Jan 20 1859", "birth_year": 1859, "death": "Jan 24 1930", "birth_place": "Maryland, USA", "death_place": "Missouri, USA", "mother_id": "UMB0U", "father_id": "E4M55", "partner_id": "UZUNU", "partner_name": "Katherine Hug", "ex_partners": [], "children": ["NTV1Y", "G03DW", "U7Q4U"]}, "S104R": {"id": "S104R", "name": "George Andreas Cuidon", "gender": "Male", "deceased": true, "birth": "Apr 17 1800", "birth_year": 1800, "death": "Apr 3 1805", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "YGVUU", "father_id": "EAE8Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "HCU3T": {"id": "HCU3T", "name": "George Andreas Cuidon", "gender": "Male", "deceased": false, "birth": "Dec 1 1793", "birth_year": 1793, "death": "", "birth_place": "Bavaria, Germany", "death_place": "", "mother_id": "YGVUU", "father_id": "EAE8Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "R6ZA4": {"id": "R6ZA4", "name": "George Andreas Christian Cuidon", "gender": "Male", "deceased": true, "birth": "Jul 20 1786", "birth_year": 1786, "death": "Aug 11 1786", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "LDQFK", "father_id": "BXBXI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "JOV1K": {"id": "JOV1K", "name": "George F. Sponsel", "gender": "Male", "deceased": true, "birth": "17", "birth_year": 17, "death": "1945", "birth_place": "Missouri, United States of America", "death_place": "Missouri, United States of America", "mother_id": null, "father_id": null, "partner_id": "ROYBP", "partner_name": "Lulu Sponsel", "ex_partners": [], "children": ["E3IG1"]}, "CWZHU": {"id": "CWZHU", "name": "George Francis Cuidon", "gender": "Male", "deceased": true, "birth": "Dec 20 1774", "birth_year": 1774, "death": "Jul 11 1804", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "LDQFK", "father_id": "BXBXI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "SRID3": {"id": "SRID3", "name": "George John Sponsel", "gender": "Male", "deceased": true, "birth": "Aug 20 1870", "birth_year": 1870, "death": "Sep 10 1944", "birth_place": "Baltimore, Maryland", "death_place": "Maryland, USA", "mother_id": "UMB0U", "father_id": "E4M55", "partner_id": "MGNX9", "partner_name": "Kate Sponsel", "ex_partners": [], "children": []}, "FTOTO": {"id": "FTOTO", "name": "Georgiana J Cuidon", "gender": "Female", "deceased": false, "birth": "1942", "birth_year": 1942, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": null, "father_id": "EAIFY", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "LMNEK": {"id": "LMNEK", "name": "Georgiann A. Casey", "gender": "", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "R6X8S", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "H1OEG": {"id": "H1OEG", "name": "Gerald Wayne Knight", "gender": "Male", "deceased": true, "birth": "Sep 12 1928", "birth_year": 1928, "death": "Jun 27 2000", "birth_place": "Missouri, USA", "death_place": "Missouri, USA", "mother_id": "W64OB", "father_id": "VMO7Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "S0GB9": {"id": "S0GB9", "name": "Gladys Walsch", "gender": "Female", "deceased": false, "birth": "1923", "birth_year": 1923, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "WH7KP", "father_id": "CJG2Q", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "YIYD5": {"id": "YIYD5", "name": "Gladys Faye Reynolds", "gender": "Female", "deceased": true, "birth": "Jul 31 1896", "birth_year": 1896, "death": "Sep 3 1966", "birth_place": "Jefferson Co, MO", "death_place": "Missouri, USA", "mother_id": null, "father_id": "BJBJI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": ["WTK7R"]}, "U69WW": {"id": "U69WW", "name": "Glenn Viviano", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "Q92RV", "father_id": "ROG8H", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "WAOAM": {"id": "WAOAM", "name": "Glenn Cui-don", "gender": "", "deceased": false, "birth": "1945", "birth_year": 1945, "death": "", "birth_place": "", "death_place": "", "mother_id": "R6X8S", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "HL6F6": {"id": "HL6F6", "name": "Glenn A Cuidon", "gender": "Male", "deceased": false, "birth": "1944", "birth_year": 1944, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": null, "father_id": "EAIFY", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "QEK41": {"id": "QEK41", "name": "Gottfried Glaser", "gender": "Male", "deceased": true, "birth": "7", "birth_year": 7, "death": "Nov 28 1817", "birth_place": "", "death_place": "", "mother_id": "RVXSX", "father_id": "Y7445", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "S63MK": {"id": "S63MK", "name": "Gottfried Bluthard", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "QXELP", "partner_name": "Johanna Darm", "ex_partners": [], "children": ["RVXSX"]}, "RVI0V": {"id": "RVI0V", "name": "Gottlieb Heinrich Bloss", "gender": "Male", "deceased": true, "birth": "Nov 28 1831", "birth_year": 1831, "death": "Jul 24 1882", "birth_place": "Wurtemburg", "death_place": "St Louis, Missouri", "mother_id": "RVXSX", "father_id": "Y7445", "partner_id": "T14BA", "partner_name": "Elizabeth Bloss", "ex_partners": ["LLHV3"], "children": ["AT6PD", "IZOI5", "CTBRR", "BBQMN", "R5BKN"]}, "SZ773": {"id": "SZ773", "name": "Gottlieb Heinrich Bloss", "gender": "Male", "deceased": true, "birth": "Nov 28 1831", "birth_year": 1831, "death": "Jul 24 1882", "birth_place": "Baden, Germany", "death_place": "Missouri, USA", "mother_id": "RVXSX", "father_id": "Y7445", "partner_id": null, "partner_name": null, "ex_partners": ["T14BA"], "children": ["HERIE"]}, "R6X8S": {"id": "R6X8S", "name": "Grace Cuidon", "gender": "Female", "deceased": true, "birth": "Dec 5 1917", "birth_year": 1917, "death": "1995", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "KQPIT", "partner_name": "Joseph L Hagan", "ex_partners": ["EAIFY"], "children": ["V2BOG", "LMNEK", "WAOAM", "Q7ZHY"]}, "U46Y7": {"id": "U46Y7", "name": "Grau Avidon", "gender": "Female", "deceased": false, "birth": "1918", "birth_year": 1918, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "U7Q4U", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "NGBF0": {"id": "NGBF0", "name": "Gustav Peiffer", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "Germany", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "M5MB7", "partner_name": "Mary Meyer", "ex_partners": [], "children": ["NGYZH"]}, "RF513": {"id": "RF513", "name": "Gustave Cuidon", "gender": "Male", "deceased": true, "birth": "Feb 21 1870", "birth_year": 1870, "death": "May 30 1947", "birth_place": "St . Louis, Mo.", "death_place": "St. Louis, Mo.", "mother_id": "NGYZH", "father_id": "SCRP7", "partner_id": "KMXG6", "partner_name": "Lizzie Cuidon", "ex_partners": ["WEB3Q"], "children": ["TDRV4"]}, "NKV6L": {"id": "NKV6L", "name": "Hans Michael Ferara", "gender": "Male", "deceased": false, "birth": "Apr 26 1705", "birth_year": 1705, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "M39FW", "father_id": "NF6SY", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "ASQHX": {"id": "ASQHX", "name": "Harold Cook", "gender": "Male", "deceased": false, "birth": "1927", "birth_year": 1927, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "BH2DI", "father_id": "E44M8", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "B8YKU": {"id": "B8YKU", "name": "Harry Liske", "gender": "Male", "deceased": true, "birth": "1918", "birth_year": 1918, "death": "Apr 28 1993", "birth_place": "Missouri", "death_place": "", "mother_id": "HXS59", "father_id": "V5LCL", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "X0DHU": {"id": "X0DHU", "name": "Heinrica Regina Bloss", "gender": "Female", "deceased": true, "birth": "Jan 27 1780", "birth_year": 1780, "death": "Nov 14 1852", "birth_place": "Stuttgart, Wuertt.", "death_place": "Württemberg, Germany", "mother_id": "EJWXS", "father_id": "OJK8R", "partner_id": "Z6HWQ", "partner_name": "Christoph Friedrich Kaechelen", "ex_partners": [], "children": []}, "AHHB7": {"id": "AHHB7", "name": "Helen French", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "RUTGA", "father_id": "P6U5R", "partner_id": null, "partner_name": null, "ex_partners": ["XTCWZ"], "children": []}, "ZE45K": {"id": "ZE45K", "name": "Helen Marie Hoopingarner Strange", "gender": "Female", "deceased": true, "birth": "Oct 17 1923", "birth_year": 1923, "death": "3", "birth_place": "Terre Haute, Indiana", "death_place": "Missouri, United States of America", "mother_id": "R3KVE", "father_id": "TKG8D", "partner_id": "EAIFY", "partner_name": "George John Cuidon", "ex_partners": [], "children": []}, "V5LCL": {"id": "V5LCL", "name": "Henry Liske", "gender": "Male", "deceased": false, "birth": "1888", "birth_year": 1888, "death": "", "birth_place": "Iowa", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "HXS59", "partner_name": "Martha Liske", "ex_partners": [], "children": ["DS11J", "B8YKU", "MDNZW", "QLFFM"]}, "MDNZW": {"id": "MDNZW", "name": "Henry George Liske", "gender": "Male", "deceased": true, "birth": "Oct 19 1908", "birth_year": 1908, "death": "Jul 2 1981", "birth_place": "St Louis, Missouri", "death_place": "St Louis, Missouri", "mother_id": "HXS59", "father_id": "V5LCL", "partner_id": "E3IG1", "partner_name": "Margaret B Liske", "ex_partners": [], "children": ["Q92RV", "QRNLV"]}, "R6PL5": {"id": "R6PL5", "name": "Henry Robert Bloss", "gender": "Male", "deceased": true, "birth": "Apr 20 1901", "birth_year": 1901, "death": "Jul 26 1936", "birth_place": "St. Louis, Missouri", "death_place": "Missouri, USA", "mother_id": "WF6SR", "father_id": "R5BKN", "partner_id": "JV9AK", "partner_name": "Matilda M Elstermeyer (Bloss)", "ex_partners": [], "children": ["GO2LU", "UZKRO", "P6Y61"]}, "XUXN8": {"id": "XUXN8", "name": "Herman Cuidon", "gender": "Male", "deceased": false, "birth": "Mar 5 1802", "birth_year": 1802, "death": "", "birth_place": "Bavaria, Germany", "death_place": "", "mother_id": "YGVUU", "father_id": "EAE8Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "SCRPN": {"id": "SCRPN", "name": "Herman Kleinecke", "gender": "Male", "deceased": true, "birth": "", "birth_year": null, "death": "Apr 22 1939", "birth_place": "St. Louis, Missouri", "death_place": "St. Louis, Missouri", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": ["AT6PD"], "children": ["UV065"]}, "Z2RGV": {"id": "Z2RGV", "name": "Herman Kleinecke", "gender": "Male", "deceased": true, "birth": "", "birth_year": null, "death": "Apr 22 1939", "birth_place": "Missouri, USA", "death_place": "St. Louis, Missouri", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": ["AT6PD"], "children": []}, "K86FZ": {"id": "K86FZ", "name": "Hugo Friedrich Bloss", "gender": "Male", "deceased": true, "birth": "Aug 9 1851", "birth_year": 1851, "death": "Aug 27 1851", "birth_place": "", "death_place": "", "mother_id": "C3CZO", "father_id": "YGTFN", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "YJ0CX": {"id": "YJ0CX", "name": "Irene Leitner", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": "NBDBI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "U9MFE": {"id": "U9MFE", "name": "Jacob Christian Bupf", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": ["YGTFN"], "children": []}, "SICNX": {"id": "SICNX", "name": "Jacob Friedrich Widmaier", "gender": "Male", "deceased": false, "birth": "Mar 21 1819", "birth_year": 1819, "death": "", "birth_place": "Sindelfingen", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "RVYD7", "partner_name": "Elisabeth Margarete Bloss", "ex_partners": [], "children": []}, "BPBOQ": {"id": "BPBOQ", "name": "Jakob Ferara", "gender": "Male", "deceased": true, "birth": "Jul 10 1707", "birth_year": 1707, "death": "Jun 23 1778", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "M39FW", "father_id": "NF6SY", "partner_id": "SAMB8", "partner_name": "Maria Eva Tretter", "ex_partners": [], "children": ["HBQ42", "VOHLM", "NN9C2", "VHSWZ", "F3L7N", "JC0PU", "LDQFK", "WW4Z3"]}, "UZKRO": {"id": "UZKRO", "name": "Jane Ann Bloss (Lynch)", "gender": "Female", "deceased": true, "birth": "Jul 7 1935", "birth_year": 1935, "death": "Jul 14 1993", "birth_place": "St Louis, Missouri", "death_place": "Missouri, USA", "mother_id": "JV9AK", "father_id": "R6PL5", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "AC1UD": {"id": "AC1UD", "name": "Jo Anne Beakley", "gender": "", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "IGF1R", "father_id": "VTXM1", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "GFBNL": {"id": "GFBNL", "name": "JoAnn R. Donovan", "gender": "", "deceased": true, "birth": "20", "birth_year": 20, "death": "4", "birth_place": "United States of America", "death_place": "Missouri, United States of America", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": ["GYJU7"], "children": []}, "Y4F0F": {"id": "Y4F0F", "name": "Joannes Cuidon", "gender": "Male", "deceased": true, "birth": "Jul 3 1840", "birth_year": 1840, "death": "Feb 14 1841", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "F4SRP", "father_id": "DXNY3", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "U8KPY": {"id": "U8KPY", "name": "Joannes Cuidon", "gender": "Male", "deceased": true, "birth": "May 30 1772", "birth_year": 1772, "death": "Dec 23 1828", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "LDQFK", "father_id": "BXBXI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "RI4JR": {"id": "RI4JR", "name": "Joannis Cuidon", "gender": "Male", "deceased": true, "birth": "1698", "birth_year": 1698, "death": "Jan 6 1758", "birth_place": "Bayern, Germany", "death_place": "Bavaria, Germany", "mother_id": null, "father_id": null, "partner_id": "NDNN0", "partner_name": "Anna Elisabetha Günther", "ex_partners": [], "children": ["AOHRU", "EDF8D", "SO1A4", "MSDQT", "PEQLF", "BXBXI"]}, "M2R9P": {"id": "M2R9P", "name": "Johan Adam Tretter or Traitteur", "gender": "Male", "deceased": false, "birth": "Jan 27 1707", "birth_year": 1707, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "OQF5N", "father_id": "ICWIM", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "DXNY3": {"id": "DXNY3", "name": "Johan Anton Cuidon", "gender": "Male", "deceased": true, "birth": "16", "birth_year": 16, "death": "24", "birth_place": "Bayern, Allemagne", "death_place": "Bayern, Allemagne", "mother_id": "YGVUU", "father_id": "EAE8Y", "partner_id": "F4SRP", "partner_name": "Maria Josepha Stachel", "ex_partners": [], "children": ["KEP5Z", "L4AQ4", "HJUV0", "NFQJA", "Y4F0F", "SFRNL", "SCRP7"]}, "VHSWZ": {"id": "VHSWZ", "name": "Johan Conrad Ferara", "gender": "Male", "deceased": false, "birth": "Aug 11 1755", "birth_year": 1755, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "SAMB8", "father_id": "BPBOQ", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "F3L7N": {"id": "F3L7N", "name": "Johan Gabriel Ferara", "gender": "Male", "deceased": false, "birth": "Oct 12 1751", "birth_year": 1751, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "SAMB8", "father_id": "BPBOQ", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "EJ8ME": {"id": "EJ8ME", "name": "Johan Georg Tretter", "gender": "Male", "deceased": false, "birth": "Feb 9 1710", "birth_year": 1710, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "OQF5N", "father_id": "ICWIM", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "JC0PU": {"id": "JC0PU", "name": "Johan Jakob Ferara", "gender": "Male", "deceased": false, "birth": "Oct 13 1753", "birth_year": 1753, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "SAMB8", "father_id": "BPBOQ", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "LDQFK": {"id": "LDQFK", "name": "Johan Ludwig Ferara", "gender": "Female", "deceased": true, "birth": "1743", "birth_year": 1743, "death": "Aug 2 1786", "birth_place": "Pfalz, Bavaria", "death_place": "Pfalz, Bavaria", "mother_id": "SAMB8", "father_id": "BPBOQ", "partner_id": "BXBXI", "partner_name": "Mathias Heinrich Cuidon", "ex_partners": [], "children": ["XIM78", "V55X3", "JX980", "F9VJX", "R6ZA4", "CWZHU", "U8KPY", "AT8BR", "EAE8Y"]}, "DVX9K": {"id": "DVX9K", "name": "Johan Michael Tretter", "gender": "Male", "deceased": false, "birth": "Mar 24 1715", "birth_year": 1715, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "OQF5N", "father_id": "ICWIM", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "VKGRJ": {"id": "VKGRJ", "name": "Johan Peter Tretter", "gender": "Male", "deceased": false, "birth": "Jan 15 1720", "birth_year": 1720, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "OQF5N", "father_id": "ICWIM", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "NY2ZA": {"id": "NY2ZA", "name": "Johan Valentine Tretter", "gender": "Male", "deceased": false, "birth": "Sep 7 1718", "birth_year": 1718, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "OQF5N", "father_id": "ICWIM", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "ULCAY": {"id": "ULCAY", "name": "Johann Christian Rinker", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "BEQ8U", "partner_name": "Elisabethe Katharine Rinker", "ex_partners": [], "children": []}, "ASBQE": {"id": "ASBQE", "name": "Johann Christoph Bloss", "gender": "Male", "deceased": false, "birth": "1690", "birth_year": 1690, "death": "", "birth_place": "Baden-Wurttemberg, Deutschland", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "M1OSZ", "partner_name": "Anna Barbara Wolff", "ex_partners": [], "children": ["CD2U5", "A385U", "EGLTT", "MER3Y", "HUOLA", "IK488", "N227K", "TUPVP", "A4S90"]}, "GK826": {"id": "GK826", "name": "Johann Franz Cuidon", "gender": "Male", "deceased": true, "birth": "Dec 1 1797", "birth_year": 1797, "death": "Apr 20 1865", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "YGVUU", "father_id": "EAE8Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "BLA6K": {"id": "BLA6K", "name": "Johann Friederich Bloss", "gender": "Male", "deceased": true, "birth": "Jun 14 1745", "birth_year": 1745, "death": "Apr 7 1815", "birth_place": "Wurttemberg, Germany", "death_place": "Wurttemberg, Germany", "mother_id": "IJB82", "father_id": "TUPVP", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "YGTFN": {"id": "YGTFN", "name": "Johann Friedrich Bloss", "gender": "Male", "deceased": true, "birth": "12", "birth_year": 12, "death": "1863", "birth_place": "Fellbach", "death_place": "", "mother_id": "RVXSX", "father_id": "Y7445", "partner_id": "C3CZO", "partner_name": "Christiane Wilhelmine Dinkelacker", "ex_partners": ["U9MFE"], "children": ["K86FZ", "DXJ0U"]}, "SW5CL": {"id": "SW5CL", "name": "Johann Gottlieb Bloss", "gender": "Male", "deceased": true, "birth": "Jan 18 1778", "birth_year": 1778, "death": "Dec 19 1850", "birth_place": "Stuttgart, Wuertt.", "death_place": "Württemberg, Germany", "mother_id": "EJWXS", "father_id": "OJK8R", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "IK488": {"id": "IK488", "name": "Johann Jerg Bloss", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "M1OSZ", "father_id": "ASBQE", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "N227K": {"id": "N227K", "name": "Johann Michael Bloss", "gender": "Male", "deceased": false, "birth": "Nov 5 1728", "birth_year": 1728, "death": "", "birth_place": "Wurtt, GER", "death_place": "", "mother_id": "M1OSZ", "father_id": "ASBQE", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "YXU0C": {"id": "YXU0C", "name": "Johann Peter Günther", "gender": "Male", "deceased": true, "birth": "Jun 10 1709", "birth_year": 1709, "death": "Oct 1 1713", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "J6IRM", "father_id": "FJ2O0", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "OJK8R": {"id": "OJK8R", "name": "Johann Philipp Bloss", "gender": "Male", "deceased": true, "birth": "Feb 18", "birth_year": 18, "death": "Aug 15", "birth_place": "Wurttemberg, Germany", "death_place": "Wurttemberg, Germany", "mother_id": "IJB82", "father_id": "TUPVP", "partner_id": "EJWXS", "partner_name": "Christiana Margaretha Kraft", "ex_partners": [], "children": ["Y7445", "CYBE1", "GUZ1Z", "X0DHU", "SW5CL", "S3GNN", "E90CV"]}, "IBUPK": {"id": "IBUPK", "name": "Johann Stephan Günther", "gender": "Male", "deceased": true, "birth": "Sep 5 1702", "birth_year": 1702, "death": "Jun 30 1749", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "J6IRM", "father_id": "FJ2O0", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "XAEOA": {"id": "XAEOA", "name": "Johanna Bloss", "gender": "Female", "deceased": false, "birth": "Feb 13 1758", "birth_year": 1758, "death": "", "birth_place": "Wurtt, GER", "death_place": "", "mother_id": "IJB82", "father_id": "TUPVP", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "QXELP": {"id": "QXELP", "name": "Johanna Darm", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "S63MK", "partner_name": "Gottfried Bluthard", "ex_partners": [], "children": ["RVXSX"]}, "VQL4N": {"id": "VQL4N", "name": "Johanna Friederica Bloss", "gender": "Female", "deceased": true, "birth": "", "birth_year": null, "death": "Dec 20 1767", "birth_place": "", "death_place": "Württemberg, Germany", "mother_id": "IJB82", "father_id": "TUPVP", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "RVXSX": {"id": "RVXSX", "name": "Johanne Rosine Bloss", "gender": "Female", "deceased": true, "birth": "Feb 2 1793", "birth_year": 1793, "death": "Oct 31 1839", "birth_place": "", "death_place": "Wurttemberg, Germany", "mother_id": "QXELP", "father_id": "S63MK", "partner_id": "Y7445", "partner_name": "Abraham Friedrich Bloss", "ex_partners": [], "children": ["YONAJ", "WRNI3", "RVYD7", "TTA37", "BEQ8U", "QEK41", "RVI0V", "SZ773", "YGTFN", "XPS01"]}, "TUPVP": {"id": "TUPVP", "name": "Johannes Bloss", "gender": "Male", "deceased": true, "birth": "Oct 21 1716", "birth_year": 1716, "death": "Sep 7 1789", "birth_place": "Wurtt, GER", "death_place": "Wurttemberg, Germany", "mother_id": "M1OSZ", "father_id": "ASBQE", "partner_id": "IJB82", "partner_name": "Regina Margarethe Burkhardt Maier", "ex_partners": [], "children": ["Z9N2U", "MQI9J", "BLA6K", "OJK8R", "XAEOA", "VQL4N", "GCFXN", "EGG8D"]}, "HR3H9": {"id": "HR3H9", "name": "Johannes Ferara", "gender": "Male", "deceased": false, "birth": "Apr 23 1715", "birth_year": 1715, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "M39FW", "father_id": "NF6SY", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "GCFXN": {"id": "GCFXN", "name": "Johannes Bloss", "gender": "Male", "deceased": true, "birth": "", "birth_year": null, "death": "Dec 23 1754", "birth_place": "", "death_place": "Wurttemberg, Germany", "mother_id": "IJB82", "father_id": "TUPVP", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "EGG8D": {"id": "EGG8D", "name": "Johannes Bloss", "gender": "Male", "deceased": true, "birth": "", "birth_year": null, "death": "May 3 1753", "birth_place": "", "death_place": "Wurttemberg, Germany", "mother_id": "IJB82", "father_id": "TUPVP", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "XPS01": {"id": "XPS01", "name": "Johannes Glaser", "gender": "Male", "deceased": true, "birth": "Apr 6 1836", "birth_year": 1836, "death": "11", "birth_place": "", "death_place": "", "mother_id": "RVXSX", "father_id": "Y7445", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "S3GNN": {"id": "S3GNN", "name": "Johannes Bloss", "gender": "Male", "deceased": true, "birth": "Apr 22 1776", "birth_year": 1776, "death": "Dec 4 1825", "birth_place": "Württemberg, Germany", "death_place": "Württemberg, Germany", "mother_id": "EJWXS", "father_id": "OJK8R", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "MSDQT": {"id": "MSDQT", "name": "Johannes Jacob Cuidon", "gender": "Male", "deceased": true, "birth": "Jan 21 1731", "birth_year": 1731, "death": "May 15 1736", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "NDNN0", "father_id": "RI4JR", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "E4M55": {"id": "E4M55", "name": "John Sponsel", "gender": "Male", "deceased": true, "birth": "25", "birth_year": 25, "death": "11", "birth_place": "Germany", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "NTUPP", "partner_name": "Margaret Spousel", "ex_partners": ["UMB0U"], "children": ["US5U9", "VBLII", "C4WXR", "SRID3"]}, "VMO7Y": {"id": "VMO7Y", "name": "John Knight", "gender": "Male", "deceased": true, "birth": "Jul 19 1898", "birth_year": 1898, "death": "Mar 31 1961", "birth_place": "Missouri, USA", "death_place": "St Louis, Missouri", "mother_id": null, "father_id": null, "partner_id": "W64OB", "partner_name": "Bertha Lydia Kitrell", "ex_partners": [], "children": ["FBGR5", "GR01I", "K7LTY", "H1OEG", "IVWUL", "NUV7S", "YIO7B"]}, "P3UZL": {"id": "P3UZL", "name": "John Brown", "gender": "Male", "deceased": false, "birth": "Oct 1874", "birth_year": 1874, "death": "", "birth_place": "Illinois, USA", "death_place": "", "mother_id": "GQSWE", "father_id": "PZ4RI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "RVNMZ": {"id": "RVNMZ", "name": "John Brown", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "England", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "HO40N", "partner_name": "Unknown", "ex_partners": [], "children": ["PZ4RI"]}, "DPAZ4": {"id": "DPAZ4", "name": "John Sponsel", "gender": "Male", "deceased": false, "birth": "1913", "birth_year": 1913, "death": "", "birth_place": "Kentucky", "death_place": "", "mother_id": "PC8TF", "father_id": "VBLII", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "T6EC1": {"id": "T6EC1", "name": "John H Kaufman", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "MXV5X", "partner_name": "Ella Burkhardt", "ex_partners": [], "children": []}, "MN8RC": {"id": "MN8RC", "name": "John Henry Bourn", "gender": "Male", "deceased": false, "birth": "Oct 1874", "birth_year": 1874, "death": "", "birth_place": "Illinois", "death_place": "", "mother_id": "KJWYI", "father_id": "PZ4RI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "IVWUL": {"id": "IVWUL", "name": "John L  Jr Knight Jr", "gender": "Male", "deceased": true, "birth": "3", "birth_year": 3, "death": "Sep 1952", "birth_place": "Missouri, USA", "death_place": "Missouri, USA", "mother_id": "W64OB", "father_id": "VMO7Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "YTLID": {"id": "YTLID", "name": "Joseph Bloss", "gender": "Male", "deceased": false, "birth": "Nov 1980", "birth_year": 1980, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": "SFIJ7", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "RGSZU": {"id": "RGSZU", "name": "Joseph Rittman", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "EUD4E", "father_id": "V3NLT", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "KQPIT": {"id": "KQPIT", "name": "Joseph L Hagan", "gender": "", "deceased": false, "birth": "Apr 10 1913", "birth_year": 1913, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "R6X8S", "partner_name": "Grace Cuidon", "ex_partners": [], "children": []}, "S488N": {"id": "S488N", "name": "Julie Rittman", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "EUD4E", "father_id": "V3NLT", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "Q92RV": {"id": "Q92RV", "name": "June Lynnette Liske Viviano", "gender": "U", "deceased": true, "birth": "May 12 1937", "birth_year": 1937, "death": "Jul 22 2017", "birth_place": "St. Louis, MO", "death_place": "Maryville, Ill.", "mother_id": "E3IG1", "father_id": "MDNZW", "partner_id": "ROG8H", "partner_name": "William Vito Viviano", "ex_partners": [], "children": ["UUK22", "IYSS7", "GWZSS", "U69WW", "VKG21", "LUOVS", "KC4ZY"]}, "RGHB8": {"id": "RGHB8", "name": "Kate Hug", "gender": "Female", "deceased": true, "birth": "1854", "birth_year": 1854, "death": "1921", "birth_place": "Missouri", "death_place": "", "mother_id": "GU0NG", "father_id": "V1ATC", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "MGNX9": {"id": "MGNX9", "name": "Kate Sponsel", "gender": "Female", "deceased": true, "birth": "Apr 1872", "birth_year": 1872, "death": "29", "birth_place": "Maryland, USA", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "SRID3", "partner_name": "George John Sponsel", "ex_partners": [], "children": []}, "H5M6C": {"id": "H5M6C", "name": "Kimberly A. Wright", "gender": "U", "deceased": false, "birth": "3", "birth_year": 3, "death": "", "birth_place": "Missouri, USA", "death_place": "", "mother_id": "PKPZK", "father_id": "QM7H4", "partner_id": "EGL9K", "partner_name": "Robert Todd Wright", "ex_partners": ["MZDPY"], "children": []}, "ZTIP8": {"id": "ZTIP8", "name": "Lemiul Spenser", "gender": "Male", "deceased": false, "birth": "1853", "birth_year": 1853, "death": "", "birth_place": "Indiana", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "PHULD", "partner_name": "Catharan Spenser", "ex_partners": [], "children": ["ROYBP"]}, "GFANH": {"id": "GFANH", "name": "Lena Moran", "gender": "Female", "deceased": false, "birth": "1897", "birth_year": 1897, "death": "", "birth_place": "Arkansas", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "RBVPD", "partner_name": "Lloyd Moran", "ex_partners": [], "children": ["IGF1R", "K88DL"]}, "K1OXU": {"id": "K1OXU", "name": "Lester charles Gibbs", "gender": "Male", "deceased": true, "birth": "Nov 27 1928", "birth_year": 1928, "death": "Sep 23 1993", "birth_place": "Missouri, USA", "death_place": "Florida, USA", "mother_id": null, "father_id": null, "partner_id": "VCDXH", "partner_name": "Beatrice Shelton", "ex_partners": [], "children": ["EUD4E"]}, "XTCWZ": {"id": "XTCWZ", "name": "Lester Wilson Kelting", "gender": "Male", "deceased": true, "birth": "Oct 6 1921", "birth_year": 1921, "death": "Jan 16 1987", "birth_place": "Missouri, USA", "death_place": "", "mother_id": "NFF0H", "father_id": "LQQQ9", "partner_id": "EKAX0", "partner_name": "Audrey Lunetta Cuidon", "ex_partners": ["AHHB7"], "children": []}, "BO597": {"id": "BO597", "name": "Lewis Schlelhiber", "gender": "Male", "deceased": false, "birth": "Sep 1839", "birth_year": 1839, "death": "", "birth_place": "Germany", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "US5U9", "partner_name": "Barbara Schlehuber", "ex_partners": [], "children": ["BKFJG"]}, "BKFJG": {"id": "BKFJG", "name": "Lewis G Schlelhiber", "gender": "Male", "deceased": false, "birth": "Dec 1866", "birth_year": 1866, "death": "", "birth_place": "New York, USA", "death_place": "", "mother_id": "US5U9", "father_id": "BO597", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "PVYOZ": {"id": "PVYOZ", "name": "Lionel Cook", "gender": "Male", "deceased": false, "birth": "1945", "birth_year": 1945, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "BH2DI", "father_id": "E44M8", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "KMXG6": {"id": "KMXG6", "name": "Lizzie Cuidon", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "RF513", "partner_name": "Gustave Cuidon", "ex_partners": [], "children": ["TDRV4"]}, "RBVPD": {"id": "RBVPD", "name": "Lloyd Moran", "gender": "Male", "deceased": false, "birth": "1896", "birth_year": 1896, "death": "", "birth_place": "Arkansas", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "GFANH", "partner_name": "Lena Moran", "ex_partners": [], "children": ["IGF1R", "K88DL"]}, "P6Y61": {"id": "P6Y61", "name": "Lois M Bloss", "gender": "Female", "deceased": false, "birth": "Oct 20 1932", "birth_year": 1932, "death": "", "birth_place": "Missouri, USA", "death_place": "", "mother_id": "JV9AK", "father_id": "R6PL5", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "FJ2O0": {"id": "FJ2O0", "name": "Lorenz Günther", "gender": "Male", "deceased": true, "birth": "1677", "birth_year": 1677, "death": "Mar 13 1722", "birth_place": "", "death_place": "Bavaria, Germany", "mother_id": null, "father_id": null, "partner_id": "J6IRM", "partner_name": "Anna Ursula Kühn", "ex_partners": [], "children": ["QSMAY", "NDNN0", "UCRHN", "YXU0C", "IBUPK", "P6L8F", "ILX2T", "HE9TV"]}, "YFMP4": {"id": "YFMP4", "name": "Lorraine Kelting", "gender": "Female", "deceased": true, "birth": "7", "birth_year": 7, "death": "Sep 5 2005", "birth_place": "Missouri", "death_place": "", "mother_id": "NFF0H", "father_id": "LQQQ9", "partner_id": "MZGFO", "partner_name": "Ferdinand G Remstedt", "ex_partners": [], "children": []}, "WTK7R": {"id": "WTK7R", "name": "Lorraine Hope Kaufmann", "gender": "Female", "deceased": true, "birth": "Jul 15 1932", "birth_year": 1932, "death": "Jan 19 1993", "birth_place": "Missouri, USA", "death_place": "Missouri, United States of America", "mother_id": "YIYD5", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "FON3R": {"id": "FON3R", "name": "Lucy J Whitworth", "gender": "Female", "deceased": false, "birth": "1865", "birth_year": 1865, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "P2ITJ", "partner_name": "Alvey Whitworth", "ex_partners": [], "children": ["SWTCU", "I7YM0", "ET7RS"]}, "UWFWE": {"id": "UWFWE", "name": "Lula Cook", "gender": "", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "WVCCQ", "partner_name": "Arvil Cook", "ex_partners": [], "children": ["F9T2Y"]}, "BH2DI": {"id": "BH2DI", "name": "Lula Cook", "gender": "Female", "deceased": false, "birth": "1901", "birth_year": 1901, "death": "", "birth_place": "Tennessee", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "E44M8", "partner_name": "Arvil D Cook", "ex_partners": [], "children": ["L6QAF", "ASQHX", "PVYOZ", "IMM82", "SFXTR", "G1VJ5", "YOINW", "TASXY"]}, "ROYBP": {"id": "ROYBP", "name": "Lulu Sponsel", "gender": "Female", "deceased": true, "birth": "1896", "birth_year": 1896, "death": "", "birth_place": "Missouri", "death_place": "St Louis, Missouri", "mother_id": "PHULD", "father_id": "ZTIP8", "partner_id": "JOV1K", "partner_name": "George F. Sponsel", "ex_partners": [], "children": ["E3IG1"]}, "LBD31": {"id": "LBD31", "name": "Madolin Sponsel", "gender": "Female", "deceased": false, "birth": "1905", "birth_year": 1905, "death": "", "birth_place": "Kentucky", "death_place": "", "mother_id": "PC8TF", "father_id": "VBLII", "partner_id": "ADO6Q", "partner_name": "Charles Fischer Jr.", "ex_partners": [], "children": []}, "RYA8W": {"id": "RYA8W", "name": "Mae Nancy Wadworth", "gender": "", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "ILK4F": {"id": "ILK4F", "name": "Magdalena Kräger", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "R8N7N", "partner_name": "Baldazer Kraeger", "ex_partners": [], "children": ["T14BA"]}, "PEQLF": {"id": "PEQLF", "name": "Margaret Cuidon", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "NDNN0", "father_id": "RI4JR", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "BQYU9": {"id": "BQYU9", "name": "Margaret Heitz", "gender": "Female", "deceased": true, "birth": "11", "birth_year": 11, "death": "May 16 1958", "birth_place": "Missouri, United States of America", "death_place": "Missouri, United States of America", "mother_id": null, "father_id": null, "partner_id": "GPI87", "partner_name": "Adolph Henry Kleinecke", "ex_partners": [], "children": ["PM6V9"]}, "NTUPP": {"id": "NTUPP", "name": "Margaret Spousel", "gender": "Female", "deceased": false, "birth": "1856", "birth_year": 1856, "death": "", "birth_place": "Indiana", "death_place": "", "mother_id": "G3ZKK", "father_id": "NVP0G", "partner_id": "E4M55", "partner_name": "John Sponsel", "ex_partners": [], "children": []}, "PM6V9": {"id": "PM6V9", "name": "Margaret Anne Kaltenbronn", "gender": "", "deceased": true, "birth": "26", "birth_year": 26, "death": "28", "birth_place": "Missouri, United States of America", "death_place": "Missouri, United States of America", "mother_id": "BQYU9", "father_id": "GPI87", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "E3IG1": {"id": "E3IG1", "name": "Margaret B Liske", "gender": "Female", "deceased": true, "birth": "Mar 31 1916", "birth_year": 1916, "death": "Jun 1991", "birth_place": "St Louis, Missouri", "death_place": "St Louis, Missouri", "mother_id": "ROYBP", "father_id": "JOV1K", "partner_id": "MDNZW", "partner_name": "Henry George Liske", "ex_partners": [], "children": ["Q92RV", "QRNLV"]}, "NHCUV": {"id": "NHCUV", "name": "Margaretha Ferara", "gender": "Female", "deceased": true, "birth": "Oct 8 1703", "birth_year": 1703, "death": "Mar 27 1736", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "Maikammer", "mother_id": "M39FW", "father_id": "NF6SY", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "SFRNL": {"id": "SFRNL", "name": "Margaretha Cuidon", "gender": "Female", "deceased": true, "birth": "Mar 1 1839", "birth_year": 1839, "death": "Mar 3 1840", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "F4SRP", "father_id": "DXNY3", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "CPDJN": {"id": "CPDJN", "name": "Maria Elisabeth", "gender": "Female", "deceased": true, "birth": "1698", "birth_year": 1698, "death": "Aug 3 1720", "birth_place": "", "death_place": "Rheinland-Pfalz, Germany", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": ["H9NFI", "WXMIA"]}, "P6L8F": {"id": "P6L8F", "name": "Maria Apollonia Günther", "gender": "Female", "deceased": true, "birth": "Mar 2 1701", "birth_year": 1701, "death": "Jan 1704", "birth_place": "Bavaria, Germany", "death_place": "", "mother_id": "J6IRM", "father_id": "FJ2O0", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "ILX2T": {"id": "ILX2T", "name": "Maria Apollonia Günther", "gender": "Female", "deceased": true, "birth": "Jan 16 1707", "birth_year": 1707, "death": "Jan 27 1760", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "J6IRM", "father_id": "FJ2O0", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "WXMIA": {"id": "WXMIA", "name": "Maria Appolonia Cuidon", "gender": "Female", "deceased": false, "birth": "Oct 24 1718", "birth_year": 1718, "death": "", "birth_place": "Rheinland-Pfalz, Germany", "death_place": "", "mother_id": "CPDJN", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "YGVUU": {"id": "YGVUU", "name": "Maria Barbara Rehm", "gender": "Female", "deceased": true, "birth": "May 31 1769", "birth_year": 1769, "death": "Sep 4 1842", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "APY02", "father_id": "OUMW9", "partner_id": "EAE8Y", "partner_name": "Joannes George Cuidon", "ex_partners": [], "children": ["M6WQZ", "HVBZ5", "Z2COX", "UZ0MS", "S104R", "HCU3T", "XUXN8", "DXNY3", "GK826", "HM1YL", "ZJO9Z", "LPUC5"]}, "TTRAJ": {"id": "TTRAJ", "name": "Maria Doroth. Heimerdinger", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "NYBP3", "partner_name": "Wilh. Heinrich Dinkelacker", "ex_partners": [], "children": ["C3CZO"]}, "NFLAD": {"id": "NFLAD", "name": "Maria Elisabeth Tretter", "gender": "Female", "deceased": false, "birth": "Oct 31 1705", "birth_year": 1705, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "OQF5N", "father_id": "ICWIM", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "RB6J7": {"id": "RB6J7", "name": "Maria Elisabeth Ferara", "gender": "Female", "deceased": false, "birth": "Mar 6 1721", "birth_year": 1721, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "M39FW", "father_id": "NF6SY", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "SAMB8": {"id": "SAMB8", "name": "Maria Eva Tretter", "gender": "Female", "deceased": true, "birth": "Mar 16 1713", "birth_year": 1713, "death": "Feb 24 1776", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "OQF5N", "father_id": "ICWIM", "partner_id": "BPBOQ", "partner_name": "Jakob Ferara", "ex_partners": [], "children": ["HBQ42", "VOHLM", "NN9C2", "VHSWZ", "F3L7N", "JC0PU", "LDQFK", "WW4Z3"]}, "HM1YL": {"id": "HM1YL", "name": "Maria Eva Cuidon", "gender": "Female", "deceased": false, "birth": "Dec 14 1798", "birth_year": 1798, "death": "", "birth_place": "Bavaria, Germany", "death_place": "", "mother_id": "YGVUU", "father_id": "EAE8Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "F4SRP": {"id": "F4SRP", "name": "Maria Josepha Stachel", "gender": "Female", "deceased": true, "birth": "Oct 3 1812", "birth_year": 1812, "death": "Jun 19 1849", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": null, "father_id": null, "partner_id": "DXNY3", "partner_name": "Johan Anton Cuidon", "ex_partners": [], "children": ["KEP5Z", "L4AQ4", "HJUV0", "NFQJA", "Y4F0F", "SFRNL", "SCRP7"]}, "LABSV": {"id": "LABSV", "name": "Maria Katharina Ferara", "gender": "Female", "deceased": false, "birth": "Feb 6 1720", "birth_year": 1720, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "M39FW", "father_id": "NF6SY", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "M3S8Y": {"id": "M3S8Y", "name": "Maria Katharina Ferara", "gender": "Female", "deceased": false, "birth": "Apr 1 1712", "birth_year": 1712, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "M39FW", "father_id": "NF6SY", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "WW4Z3": {"id": "WW4Z3", "name": "Maria Margaretha Ferara", "gender": "Female", "deceased": false, "birth": "Nov 12 1739", "birth_year": 1739, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "SAMB8", "father_id": "BPBOQ", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "FMR71": {"id": "FMR71", "name": "Maria Margaretha Tretter", "gender": "Female", "deceased": false, "birth": "May 6 1708", "birth_year": 1708, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "OQF5N", "father_id": "ICWIM", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "AT8BR": {"id": "AT8BR", "name": "Maria Salome Cuidon", "gender": "Female", "deceased": true, "birth": "Apr 29 1768", "birth_year": 1768, "death": "Feb 4 1845", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "LDQFK", "father_id": "BXBXI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "IMM82": {"id": "IMM82", "name": "Marilyn Cook", "gender": "Female", "deceased": false, "birth": "1939", "birth_year": 1939, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "BH2DI", "father_id": "E44M8", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "HXS59": {"id": "HXS59", "name": "Martha Liske", "gender": "Female", "deceased": true, "birth": "1881", "birth_year": 1881, "death": "1958", "birth_place": "Germany", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "V5LCL", "partner_name": "Henry Liske", "ex_partners": [], "children": ["DS11J", "B8YKU", "MDNZW", "QLFFM"]}, "QLFFM": {"id": "QLFFM", "name": "Martha A Liske", "gender": "Female", "deceased": false, "birth": "1907", "birth_year": 1907, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "HXS59", "father_id": "V5LCL", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "WELJJ": {"id": "WELJJ", "name": "Martin Rittman", "gender": "Male", "deceased": true, "birth": "Apr 8 1886", "birth_year": 1886, "death": "Apr 18 1947", "birth_place": "Austria Hungary", "death_place": "Pennsylvania, USA", "mother_id": null, "father_id": null, "partner_id": "PEJAE", "partner_name": "Anna Hockold", "ex_partners": ["P47XJ"], "children": ["BLOY9"]}, "A4S90": {"id": "A4S90", "name": "Marx Bloss", "gender": "Male", "deceased": true, "birth": "Jan 18 1721", "birth_year": 1721, "death": "Sep 17 1798", "birth_place": "Wurtt, GER", "death_place": "Wurtt, GER", "mother_id": "M1OSZ", "father_id": "ASBQE", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "GQSWE": {"id": "GQSWE", "name": "Mary Brown", "gender": "Female", "deceased": true, "birth": "Dec 1851", "birth_year": 1851, "death": "1900", "birth_place": "County Cork Ireland", "death_place": "Saint Louis, Missouri", "mother_id": null, "father_id": null, "partner_id": "PZ4RI", "partner_name": "Robert Francis Brown", "ex_partners": [], "children": ["P3UZL", "D4R1R", "VOH4Y", "IAK5V", "B6F86", "WF6SR", "SAYY7"]}, "KJWYI": {"id": "KJWYI", "name": "Mary McMillan Brown", "gender": "Female", "deceased": true, "birth": "Dec 1851", "birth_year": 1851, "death": "May 28 1900", "birth_place": "County Cork Ireland", "death_place": "Missouri, USA", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": ["PZ4RI"], "children": ["MN8RC", "WWBIT", "V7I50"]}, "M5MB7": {"id": "M5MB7", "name": "Mary Meyer", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "Germany", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "NGBF0", "partner_name": "Gustav Peiffer", "ex_partners": [], "children": ["NGYZH"]}, "D4R1R": {"id": "D4R1R", "name": "Mary Brown", "gender": "Female", "deceased": false, "birth": "1869", "birth_year": 1869, "death": "", "birth_place": "Illinois", "death_place": "", "mother_id": "GQSWE", "father_id": "PZ4RI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "SFXTR": {"id": "SFXTR", "name": "Mary L Cook", "gender": "Female", "deceased": false, "birth": "1944", "birth_year": 1944, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "BH2DI", "father_id": "E44M8", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "NY3S4": {"id": "NY3S4", "name": "Mathias Ferara", "gender": "Male", "deceased": false, "birth": "Oct 1 1716", "birth_year": 1716, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "M39FW", "father_id": "NF6SY", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "BXBXI": {"id": "BXBXI", "name": "Mathias Heinrich Cuidon", "gender": "Male", "deceased": true, "birth": "Jan 18 1743", "birth_year": 1743, "death": "Dec 5 1823", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "NDNN0", "father_id": "RI4JR", "partner_id": "LDQFK", "partner_name": "Johan Ludwig Ferara", "ex_partners": ["PH284"], "children": ["XIM78", "V55X3", "JX980", "F9VJX", "R6ZA4", "CWZHU", "U8KPY", "AT8BR", "EAE8Y"]}, "HERIE": {"id": "HERIE", "name": "Mathilde Bloss", "gender": "Female", "deceased": true, "birth": "1870", "birth_year": 1870, "death": "Jan 23 1951", "birth_place": "Missouri", "death_place": "Saint Louis County, Missouri", "mother_id": "T14BA", "father_id": "SZ773", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "CTBRR": {"id": "CTBRR", "name": "Mathilde Bloss", "gender": "Female", "deceased": false, "birth": "1870", "birth_year": 1870, "death": "", "birth_place": "Missouri, USA", "death_place": "", "mother_id": "LLHV3", "father_id": "RVI0V", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "JV9AK": {"id": "JV9AK", "name": "Matilda M Elstermeyer (Bloss)", "gender": "Female", "deceased": true, "birth": "Mar 7 1906", "birth_year": 1906, "death": "Feb 8 1984", "birth_place": "Missouri, USA", "death_place": "Missouri, USA", "mother_id": "T8G3H", "father_id": "F3556", "partner_id": "R6PL5", "partner_name": "Henry Robert Bloss", "ex_partners": [], "children": ["GO2LU", "UZKRO", "P6Y61"]}, "E90CV": {"id": "E90CV", "name": "Matthaeus Friderich Bloss", "gender": "Male", "deceased": true, "birth": "Jan 2 1782", "birth_year": 1782, "death": "May 6 1815", "birth_place": "Stuttgart, Wuertt.", "death_place": "Württemberg, Germany", "mother_id": "EJWXS", "father_id": "OJK8R", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "ET7RS": {"id": "ET7RS", "name": "Mattie Whitworth", "gender": "Female", "deceased": false, "birth": "1913", "birth_year": 1913, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "FON3R", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "YU400": {"id": "YU400", "name": "Michael Phegley", "gender": "", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "IGF1R", "father_id": "VTXM1", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "ABWZ3": {"id": "ABWZ3", "name": "Michael Bloss", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": "SFIJ7", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "J53EU": {"id": "J53EU", "name": "Michael Tretter", "gender": "Male", "deceased": false, "birth": "Jul 31 1721", "birth_year": 1721, "death": "", "birth_place": "Rhineland-Palatinate, Germany", "death_place": "", "mother_id": "OQF5N", "father_id": "ICWIM", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "KHHFK": {"id": "KHHFK", "name": "Mildred Bloss", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "KQFEI", "partner_name": "Oliver Edwin Bloss", "ex_partners": [], "children": ["WEGHC"]}, "YROGY": {"id": "YROGY", "name": "Mildred G. Neibert", "gender": "Female", "deceased": true, "birth": "Sep 23 1898", "birth_year": 1898, "death": "Aug 8 1964", "birth_place": "Missouri, USA", "death_place": "Missouri, USA", "mother_id": null, "father_id": null, "partner_id": "NTV1Y", "partner_name": "Frank A. Sponsel", "ex_partners": [], "children": ["EBMF7", "P3N9W"]}, "IF2MS": {"id": "IF2MS", "name": "Munetta Sponsel", "gender": "Female", "deceased": false, "birth": "1904", "birth_year": 1904, "death": "", "birth_place": "Kentucky", "death_place": "", "mother_id": "PC8TF", "father_id": "VBLII", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "R3KVE": {"id": "R3KVE", "name": "Nellie M. Hoopingarner", "gender": "", "deceased": true, "birth": "30", "birth_year": 30, "death": "27", "birth_place": "Indiana, United States of America", "death_place": "Indiana, United States of America", "mother_id": null, "father_id": null, "partner_id": "TKG8D", "partner_name": "Benjamin Franklin Hoopingarner", "ex_partners": [], "children": ["ZE45K"]}, "ZJO9Z": {"id": "ZJO9Z", "name": "Nicolaus Cuidon", "gender": "Male", "deceased": false, "birth": "Nov 8 1795", "birth_year": 1795, "death": "", "birth_place": "Bavaria, Germany", "death_place": "", "mother_id": "YGVUU", "father_id": "EAE8Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "G1VJ5": {"id": "G1VJ5", "name": "O V Cook", "gender": "Male", "deceased": true, "birth": "May 23 1932", "birth_year": 1932, "death": "Jul 22 2011", "birth_place": "Missouri, USA", "death_place": "Jefferson, Missouri", "mother_id": "BH2DI", "father_id": "E44M8", "partner_id": "XEXO2", "partner_name": "Sharon Ann Cook", "ex_partners": [], "children": []}, "F9T2Y": {"id": "F9T2Y", "name": "O. V. Cook", "gender": "Male", "deceased": true, "birth": "May 23 1932", "birth_year": 1932, "death": "22", "birth_place": "Missouri, USA", "death_place": "Jefferson, Missouri", "mother_id": "UWFWE", "father_id": "WVCCQ", "partner_id": "C5WN0", "partner_name": "Sharon Ann Cook", "ex_partners": [], "children": []}, "DXJ0U": {"id": "DXJ0U", "name": "Olga Wilhelmine Bloss", "gender": "Female", "deceased": true, "birth": "27", "birth_year": 27, "death": "13", "birth_place": "Baden Wurttemberg, Allemagne", "death_place": "Valparaíso, Chile", "mother_id": "C3CZO", "father_id": "YGTFN", "partner_id": "ENEJD", "partner_name": "Clemente Otto Baesler", "ex_partners": [], "children": []}, "T55M0": {"id": "T55M0", "name": "Olilia Rosin", "gender": "Female", "deceased": false, "birth": "Sep 1870", "birth_year": 1870, "death": "", "birth_place": "Missouri, USA", "death_place": "", "mother_id": "T14BA", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "KVN5V": {"id": "KVN5V", "name": "Olilia Rosin", "gender": "Female", "deceased": false, "birth": "Sep 1870", "birth_year": 1870, "death": "", "birth_place": "Missouri, USA", "death_place": "", "mother_id": "LLHV3", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "G3KVI": {"id": "G3KVI", "name": "Oliver Cuidon", "gender": "Male", "deceased": true, "birth": "16", "birth_year": 16, "death": "24", "birth_place": "Missouri, United States of America", "death_place": "Missouri, United States of America", "mother_id": "U7Q4U", "father_id": "DWQMX", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "K7S3X": {"id": "K7S3X", "name": "Oliver Bloss", "gender": "Male", "deceased": false, "birth": "1908", "birth_year": 1908, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "B2JO7", "father_id": "BBQMN", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "KQFEI": {"id": "KQFEI", "name": "Oliver Edwin Bloss", "gender": "Male", "deceased": true, "birth": "May 23 1905", "birth_year": 1905, "death": "15", "birth_place": "Missouri, USA", "death_place": "Missouri, USA", "mother_id": "W3BBH", "father_id": "BBQMN", "partner_id": "KHHFK", "partner_name": "Mildred Bloss", "ex_partners": [], "children": []}, "DWQMX": {"id": "DWQMX", "name": "Otto Cuidon", "gender": "Male", "deceased": true, "birth": "Jan 27 1880", "birth_year": 1880, "death": "Jan 24 1937", "birth_place": "Missouri, United States of America", "death_place": "Missouri, United States of America", "mother_id": "NGYZH", "father_id": "SCRP7", "partner_id": "U7Q4U", "partner_name": "Mary “Mamie” C Sponsel", "ex_partners": [], "children": ["EKAX0", "G3KVI", "QFN2C", "JEV48", "EAIFY"]}, "CJG2Q": {"id": "CJG2Q", "name": "Otto Walsch", "gender": "Male", "deceased": false, "birth": "1887", "birth_year": 1887, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "WH7KP", "partner_name": "Celestine Walsch", "ex_partners": [], "children": ["LXEYX", "GKSG7", "S0GB9", "XDEMQ", "MN05B"]}, "YOINW": {"id": "YOINW", "name": "Patricia Cook", "gender": "Female", "deceased": false, "birth": "1947", "birth_year": 1947, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "BH2DI", "father_id": "E44M8", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "VKG21": {"id": "VKG21", "name": "Patricia Duncan", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "Q92RV", "father_id": "ROG8H", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "Q7ZHY": {"id": "Q7ZHY", "name": "Patrick Hagan", "gender": "", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "R6X8S", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "D0YN0": {"id": "D0YN0", "name": "Pauline Cuidan", "gender": "", "deceased": true, "birth": "6", "birth_year": 6, "death": "May 11 1929", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "NBDBI", "partner_name": "Peter Cuidon", "ex_partners": [], "children": []}, "I3Y24": {"id": "I3Y24", "name": "Pauline Cuidan", "gender": "", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": ["VR0GO"]}, "NBDBI": {"id": "NBDBI", "name": "Peter Cuidon", "gender": "Male", "deceased": true, "birth": "Jul 17 1875", "birth_year": 1875, "death": "May 2 1934", "birth_place": "St . Louis, Mo.", "death_place": "St Louis Mo.", "mother_id": "NGYZH", "father_id": "SCRP7", "partner_id": "D0YN0", "partner_name": "Pauline Cuidan", "ex_partners": [], "children": ["YJ0CX"]}, "OUMW9": {"id": "OUMW9", "name": "Petro Rhem", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "APY02", "partner_name": "Anna Elisabeth Oberhofer", "ex_partners": [], "children": ["YGVUU"]}, "H9RZY": {"id": "H9RZY", "name": "Philomenia Hug", "gender": "Female", "deceased": false, "birth": "1853", "birth_year": 1853, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "GU0NG", "father_id": "V1ATC", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "T9TX4": {"id": "T9TX4", "name": "Phyllis K Maul", "gender": "Female", "deceased": true, "birth": "Aug 21 1918", "birth_year": 1918, "death": "Nov 30 1980", "birth_place": "Minnesota", "death_place": "Seattle, Washington", "mother_id": null, "father_id": null, "partner_id": "JEV48", "partner_name": "Arthur Frances Cuidon", "ex_partners": [], "children": []}, "NUV7S": {"id": "NUV7S", "name": "Raymond Chapman Knight", "gender": "Male", "deceased": true, "birth": "Jan 12 1924", "birth_year": 1924, "death": "Apr 11 1989", "birth_place": "Missouri, USA", "death_place": "Missouri, USA", "mother_id": "W64OB", "father_id": "VMO7Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "IJB82": {"id": "IJB82", "name": "Regina Margarethe Burkhardt Maier", "gender": "Female", "deceased": true, "birth": "May 27 1724", "birth_year": 1724, "death": "Jan 3 1799", "birth_place": "Wurtt, GER", "death_place": "Wurttemberg, Germany", "mother_id": null, "father_id": null, "partner_id": "TUPVP", "partner_name": "Johannes Bloss", "ex_partners": [], "children": ["Z9N2U", "MQI9J", "BLA6K", "OJK8R", "XAEOA", "VQL4N", "GCFXN", "EGG8D"]}, "VPU44": {"id": "VPU44", "name": "Richard Flamme", "gender": "Male", "deceased": true, "birth": "9", "birth_year": 9, "death": "10", "birth_place": "Germany", "death_place": "St. Louis City, Missouri", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": ["AT6PD"], "children": []}, "SOSF9": {"id": "SOSF9", "name": "Richard Flamme", "gender": "", "deceased": true, "birth": "9", "birth_year": 9, "death": "10", "birth_place": "Germany", "death_place": "Missouri, United States of America", "mother_id": null, "father_id": null, "partner_id": "AT6PD", "partner_name": "Anna Bloss", "ex_partners": [], "children": ["GPI87", "PZAC5"]}, "EBMF7": {"id": "EBMF7", "name": "Richard A.  Sr. Sponsel Sr.", "gender": "Male", "deceased": true, "birth": "Jan 19 1919", "birth_year": 1919, "death": "Dec 5 2001", "birth_place": "Missouri, USA", "death_place": "Missouri, USA", "mother_id": "YROGY", "father_id": "NTV1Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "VOH4Y": {"id": "VOH4Y", "name": "Robert Brown", "gender": "Male", "deceased": false, "birth": "Apr 1878", "birth_year": 1878, "death": "", "birth_place": "Illinois, USA", "death_place": "", "mother_id": "GQSWE", "father_id": "PZ4RI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "PZ4RI": {"id": "PZ4RI", "name": "Robert Francis Brown", "gender": "Male", "deceased": true, "birth": "Dec 1845", "birth_year": 1845, "death": "Apr 5 1908", "birth_place": "Orleans, Louisiana", "death_place": "Saint Louis, Missouri", "mother_id": "HO40N", "father_id": "RVNMZ", "partner_id": "GQSWE", "partner_name": "Mary Brown", "ex_partners": ["KJWYI"], "children": ["P3UZL", "MN8RC", "D4R1R", "VOH4Y", "WWBIT", "IAK5V", "V7I50", "B6F86", "WF6SR", "SAYY7"]}, "PZAC5": {"id": "PZAC5", "name": "Robert L Flamme", "gender": "Male", "deceased": false, "birth": "1896", "birth_year": 1896, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "AT6PD", "father_id": "SOSF9", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "XDEMQ": {"id": "XDEMQ", "name": "Robert Lewis Walsch", "gender": "Male", "deceased": true, "birth": "Feb 25 1929", "birth_year": 1929, "death": "10", "birth_place": "St Louis, Missouri", "death_place": "Missouri, USA", "mother_id": "WH7KP", "father_id": "CJG2Q", "partner_id": null, "partner_name": null, "ex_partners": ["ZG6F6"], "children": ["C5WN0"]}, "P3N9W": {"id": "P3N9W", "name": "Robert T Sponsel", "gender": "Male", "deceased": false, "birth": "1921", "birth_year": 1921, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "YROGY", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "EGL9K": {"id": "EGL9K", "name": "Robert Todd Wright", "gender": "Female", "deceased": false, "birth": "10", "birth_year": 10, "death": "", "birth_place": "Florissant, Mo.", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "H5M6C", "partner_name": "Kimberly A. Wright", "ex_partners": [], "children": []}, "WWBIT": {"id": "WWBIT", "name": "Robert William Bourn", "gender": "Male", "deceased": false, "birth": "1878", "birth_year": 1878, "death": "", "birth_place": "Illinois", "death_place": "", "mother_id": "KJWYI", "father_id": "PZ4RI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "YIO7B": {"id": "YIO7B", "name": "Ronald Lee Knight", "gender": "Male", "deceased": true, "birth": "Jun 6 1935", "birth_year": 1935, "death": "May 15 2007", "birth_place": "Missouri, USA", "death_place": "Missouri, USA", "mother_id": "W64OB", "father_id": "VMO7Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "VR0GO": {"id": "VR0GO", "name": "Ruffin Cvidan", "gender": "Male", "deceased": false, "birth": "1900", "birth_year": 1900, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "I3Y24", "father_id": null, "partner_id": "YM5WZ", "partner_name": "Aline Cvidan", "ex_partners": [], "children": []}, "QFN2C": {"id": "QFN2C", "name": "Ruth Elizabeth Cuidon", "gender": "Female", "deceased": true, "birth": "Aug 11 1908", "birth_year": 1908, "death": "Jan 27 1990", "birth_place": "Missouri, USA", "death_place": "Saint Louis, Missouri", "mother_id": "U7Q4U", "father_id": "DWQMX", "partner_id": "FOIVM", "partner_name": "Edward W. Biesk", "ex_partners": ["N2EWT"], "children": ["ZG6F6", "K7X83", "VTXM1", "Y9DRI", "CJ65E", "PKPZK"]}, "Z13FN": {"id": "Z13FN", "name": "S Bloss", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": "XETAG", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "IAK5V": {"id": "IAK5V", "name": "Sarah Neimiller", "gender": "Female", "deceased": true, "birth": "Nov 1871", "birth_year": 1871, "death": "", "birth_place": "Illinois, USA", "death_place": "Saint Louis, Missouri", "mother_id": "GQSWE", "father_id": "PZ4RI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "V7I50": {"id": "V7I50", "name": "Sarah Neimiller", "gender": "Female", "deceased": true, "birth": "Nov 11", "birth_year": 11, "death": "", "birth_place": "Illinois, United States", "death_place": "Saint Louis, Missouri", "mother_id": "KJWYI", "father_id": "PZ4RI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "C5WN0": {"id": "C5WN0", "name": "Sharon Ann Cook", "gender": "Female", "deceased": true, "birth": "12", "birth_year": 12, "death": "Oct 15 2013", "birth_place": "Missouri, USA", "death_place": "Missouri, USA", "mother_id": "ZG6F6", "father_id": "XDEMQ", "partner_id": "F9T2Y", "partner_name": "O. V. Cook", "ex_partners": [], "children": []}, "XEXO2": {"id": "XEXO2", "name": "Sharon Ann Cook", "gender": "Female", "deceased": true, "birth": "12", "birth_year": 12, "death": "Oct 15 2013", "birth_place": "Missouri, USA", "death_place": "Missouri, USA", "mother_id": null, "father_id": null, "partner_id": "G1VJ5", "partner_name": "O V Cook", "ex_partners": [], "children": []}, "TASXY": {"id": "TASXY", "name": "Shirley Cook", "gender": "Male", "deceased": false, "birth": "1935", "birth_year": 1935, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "BH2DI", "father_id": "E44M8", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "T8G3H": {"id": "T8G3H", "name": "Sophia Van Voorn Elstermeyer", "gender": "Female", "deceased": true, "birth": "May 15 1865", "birth_year": 1865, "death": "Dec 15 1917", "birth_place": "Belgium", "death_place": "St. Louis, Missouri", "mother_id": null, "father_id": null, "partner_id": "F3556", "partner_name": "\"William\" Johann Friedrich Wilhelm Elstermeyer", "ex_partners": [], "children": ["JV9AK"]}, "X4VCL": {"id": "X4VCL", "name": "Stacy Marie Kaufmann", "gender": "Female", "deceased": false, "birth": "May 12 1967", "birth_year": 1967, "death": "", "birth_place": "St . Louis, Mo.", "death_place": "", "mother_id": "PKPZK", "father_id": "QM7H4", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "LUOVS": {"id": "LUOVS", "name": "Susan Kifer", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "Q92RV", "father_id": "ROG8H", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "C9HJJ": {"id": "C9HJJ", "name": "Teresa Liske", "gender": "Female", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "QRNLV", "partner_name": "Donald Liske", "ex_partners": [], "children": []}, "MZDPY": {"id": "MZDPY", "name": "Tim  Callahan  Callahan", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": ["H5M6C"], "children": []}, "HE9TV": {"id": "HE9TV", "name": "Tobias Günther", "gender": "Male", "deceased": false, "birth": "Aug 3 1712", "birth_year": 1712, "death": "", "birth_place": "Bavaria, Germany", "death_place": "", "mother_id": "J6IRM", "father_id": "FJ2O0", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "HO40N": {"id": "HO40N", "name": "Unknown", "gender": "Female", "deceased": true, "birth": "", "birth_year": null, "death": "", "birth_place": "Cork, Ireland", "death_place": "United States", "mother_id": null, "father_id": null, "partner_id": "RVNMZ", "partner_name": "John Brown", "ex_partners": [], "children": ["PZ4RI"]}, "XETAG": {"id": "XETAG", "name": "V Bloss", "gender": "U", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "H487I", "father_id": "CJ65E", "partner_id": null, "partner_name": null, "ex_partners": [], "children": ["Z13FN"]}, "MN05B": {"id": "MN05B", "name": "Virginia Walsch", "gender": "Female", "deceased": false, "birth": "1922", "birth_year": 1922, "death": "", "birth_place": "Missouri", "death_place": "", "mother_id": "WH7KP", "father_id": "CJG2Q", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "IGWPN": {"id": "IGWPN", "name": "Walter Rittman", "gender": "Male", "deceased": true, "birth": "1905", "birth_year": 1905, "death": "Feb 17 1956", "birth_place": "", "death_place": "Roseland", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "NYBP3": {"id": "NYBP3", "name": "Wilh. Heinrich Dinkelacker", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "TTRAJ", "partner_name": "Maria Doroth. Heimerdinger", "ex_partners": [], "children": ["C3CZO"]}, "UVLV7": {"id": "UVLV7", "name": "William Schuluher", "gender": "Male", "deceased": false, "birth": "1869", "birth_year": 1869, "death": "", "birth_place": "Pennsylvania", "death_place": "", "mother_id": "US5U9", "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "V3NLT": {"id": "V3NLT", "name": "William  Jr Rittman Jr", "gender": "Male", "deceased": false, "birth": "1943", "birth_year": 1943, "death": "", "birth_place": "St. Louis, Missouri", "death_place": "", "mother_id": "EKAX0", "father_id": "BLOY9", "partner_id": "EUD4E", "partner_name": "Connie Rittman", "ex_partners": [], "children": ["RGSZU", "S488N"]}, "BJBJI": {"id": "BJBJI", "name": "William Bert Reynolds", "gender": "Male", "deceased": true, "birth": "Dec 23 1875", "birth_year": 1875, "death": "Oct 30 1948", "birth_place": "Lonedell Fra, Missouri", "death_place": "Missouri, USA", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": ["YIYD5"]}, "KC4ZY": {"id": "KC4ZY", "name": "William Diane Buch Viviano", "gender": "Male", "deceased": false, "birth": "", "birth_year": null, "death": "", "birth_place": "", "death_place": "", "mother_id": "Q92RV", "father_id": "ROG8H", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "ROG8H": {"id": "ROG8H", "name": "William Vito Viviano", "gender": "Male", "deceased": true, "birth": "16", "birth_year": 16, "death": "5", "birth_place": "", "death_place": "", "mother_id": null, "father_id": null, "partner_id": "Q92RV", "partner_name": "June Lynnette Liske Viviano", "ex_partners": [], "children": ["UUK22", "IYSS7", "GWZSS", "U69WW", "VKG21", "LUOVS", "KC4ZY"]}, "B2JO7": {"id": "B2JO7", "name": "Winifred Bloss", "gender": "Female", "deceased": true, "birth": "1881", "birth_year": 1881, "death": "Dec 1949", "birth_place": "Missouri", "death_place": "Missouri, USA", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": ["BBQMN"], "children": ["K7S3X"]}, "W3BBH": {"id": "W3BBH", "name": "Winniefred M Bloss", "gender": "Female", "deceased": true, "birth": "1881", "birth_year": 1881, "death": "Dec 1949", "birth_place": "Missouri", "death_place": "Missouri, USA", "mother_id": null, "father_id": null, "partner_id": "BBQMN", "partner_name": "August Bloss", "ex_partners": [], "children": ["KQFEI"]}, "K7X83": {"id": "K7X83", "name": "Donald George Blass", "gender": "Male", "deceased": true, "birth": "7", "birth_year": 7, "death": "Nov 5 2005", "birth_place": "St Louis, Missouri", "death_place": "Missouri, USA", "mother_id": "QFN2C", "father_id": "N2EWT", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "VTXM1": {"id": "VTXM1", "name": "Thomas Roy Blass", "gender": "Male", "deceased": true, "birth": "21", "birth_year": 21, "death": "3", "birth_place": "Missouri", "death_place": "Missouri, USA", "mother_id": "QFN2C", "father_id": "N2EWT", "partner_id": "K7LTY", "partner_name": "Emma Sue Knight", "ex_partners": ["IGF1R"], "children": ["YNCFX", "AC1UD", "YU400"]}, "Y9DRI": {"id": "Y9DRI", "name": "Hal Blocs", "gender": "Male", "deceased": true, "birth": "Jan 21 1927", "birth_year": 1927, "death": "Apr 30 1931", "birth_place": "St Louis Mo.", "death_place": "Missouri, USA", "mother_id": "QFN2C", "father_id": "N2EWT", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "BBQMN": {"id": "BBQMN", "name": "August Bloss", "gender": "Male", "deceased": true, "birth": "May 5 1863", "birth_year": 1863, "death": "Oct 15 1922", "birth_place": "St. Louis, Missouri", "death_place": "Missouri, USA", "mother_id": "T14BA", "father_id": "RVI0V", "partner_id": "W3BBH", "partner_name": "Winniefred M Bloss", "ex_partners": ["B2JO7"], "children": ["K7S3X", "KQFEI"]}, "T14BA": {"id": "T14BA", "name": "Elizabeth Bloss", "gender": "Female", "deceased": true, "birth": "Oct 6 1837", "birth_year": 1837, "death": "Aug 27 1916", "birth_place": "Darmstadt Hesse Germany", "death_place": "Missouri, USA", "mother_id": "ILK4F", "father_id": "R8N7N", "partner_id": "RVI0V", "partner_name": "Gottlieb Heinrich Bloss", "ex_partners": ["SZ773"], "children": ["AT6PD", "IZOI5", "HERIE", "T55M0", "BBQMN", "R5BKN"]}, "SFIJ7": {"id": "SFIJ7", "name": "Gerald Robert  Jr. Bloss Jr.", "gender": "Male", "deceased": true, "birth": "Dec 10 1954", "birth_year": 1954, "death": "Mar 28 2004", "birth_place": "St Louis, Missouri", "death_place": "", "mother_id": "H487I", "father_id": "CJ65E", "partner_id": null, "partner_name": null, "ex_partners": [], "children": ["YTLID", "ABWZ3"]}, "CJ65E": {"id": "CJ65E", "name": "GERALD ROBERT  Sr Bloss Sr", "gender": "Male", "deceased": true, "birth": "Jul 8 1931", "birth_year": 1931, "death": "Feb 27 2006", "birth_place": "St Louis, Missouri", "death_place": "ST LOUIS MO", "mother_id": "QFN2C", "father_id": "N2EWT", "partner_id": "H487I", "partner_name": "Dana Deeney", "ex_partners": [], "children": ["XETAG", "SFIJ7"]}, "R5BKN": {"id": "R5BKN", "name": "Henry G  Sr. Bloss Sr.", "gender": "Male", "deceased": true, "birth": "Oct 1876", "birth_year": 1876, "death": "Dec 1 1911", "birth_place": "Missouri, USA", "death_place": "Saint Louis, Missouri", "mother_id": "T14BA", "father_id": "RVI0V", "partner_id": "WF6SR", "partner_name": "JENNIE OR JANE Brown", "ex_partners": [], "children": ["START", "A98TW", "N2EWT", "R6PL5"]}, "B6F86": {"id": "B6F86", "name": "Charles M. Brown", "gender": "Male", "deceased": true, "birth": "May 16 1879", "birth_year": 1879, "death": "May 25 1905", "birth_place": "Illinois", "death_place": "Missouri, USA", "mother_id": "GQSWE", "father_id": "PZ4RI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "WF6SR": {"id": "WF6SR", "name": "JENNIE OR JANE Brown", "gender": "Female", "deceased": true, "birth": "Jun 1882", "birth_year": 1882, "death": "20", "birth_place": "Illinois, USA", "death_place": "Saint Louis, Missouri", "mother_id": "GQSWE", "father_id": "PZ4RI", "partner_id": "R5BKN", "partner_name": "Henry G  Sr. Bloss Sr.", "ex_partners": [], "children": ["N2EWT", "R6PL5"]}, "SAYY7": {"id": "SAYY7", "name": "Mary Elizabeth Brown", "gender": "Female", "deceased": true, "birth": "1870", "birth_year": 1870, "death": "1900", "birth_place": "Illinois, USA", "death_place": "Missouri, USA", "mother_id": "GQSWE", "father_id": "PZ4RI", "partner_id": null, "partner_name": null, "ex_partners": [], "children": ["Z4JSZ"]}, "SCRP7": {"id": "SCRP7", "name": "Antonius Rufinus Cuidon", "gender": "Male", "deceased": true, "birth": "1", "birth_year": 1, "death": "Nov 20 1886", "birth_place": "Bayern, Allemagne", "death_place": "Missouri, USA", "mother_id": "F4SRP", "father_id": "DXNY3", "partner_id": "NGYZH", "partner_name": "Susanna Pfeiffer", "ex_partners": [], "children": ["K2UJU", "K2WR4", "A3SI1", "RF513", "DWQMX", "NBDBI"]}, "JEV48": {"id": "JEV48", "name": "Arthur Frances Cuidon", "gender": "Male", "deceased": true, "birth": "Aug 5 1911", "birth_year": 1911, "death": "Mar 6 1988", "birth_place": "Missouri, USA", "death_place": "Ocean Park, Pacific co. WA", "mother_id": "U7Q4U", "father_id": "DWQMX", "partner_id": "T9TX4", "partner_name": "Phyllis K Maul", "ex_partners": [], "children": []}, "LPUC5": {"id": "LPUC5", "name": "Franz Josef Cuidon", "gender": "Male", "deceased": true, "birth": "Mar 16 1806", "birth_year": 1806, "death": "Nov 5 1864", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "YGVUU", "father_id": "EAE8Y", "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "EAIFY": {"id": "EAIFY", "name": "George John Cuidon", "gender": "Male", "deceased": true, "birth": "11", "birth_year": 11, "death": "29", "birth_place": "Missouri, United States of America", "death_place": "Missouri, United States of America", "mother_id": "U7Q4U", "father_id": "DWQMX", "partner_id": "ZE45K", "partner_name": "Helen Marie Hoopingarner Strange", "ex_partners": ["R6X8S"], "children": ["XV79P", "FTOTO", "HL6F6"]}, "EAE8Y": {"id": "EAE8Y", "name": "Joannes George Cuidon", "gender": "Male", "deceased": true, "birth": "Jan 6 1770", "birth_year": 1770, "death": "Nov 12 1848", "birth_place": "Bavaria, Germany", "death_place": "Bavaria, Germany", "mother_id": "LDQFK", "father_id": "BXBXI", "partner_id": "YGVUU", "partner_name": "Maria Barbara Rehm", "ex_partners": [], "children": ["M6WQZ", "HVBZ5", "Z2COX", "UZ0MS", "S104R", "HCU3T", "XUXN8", "DXNY3", "GK826", "HM1YL", "ZJO9Z", "LPUC5"]}, "V1ATC": {"id": "V1ATC", "name": "George Jacob Hug", "gender": "Male", "deceased": true, "birth": "Jan 1824", "birth_year": 1824, "death": "Jun 17 1882", "birth_place": "Bavaria (Bayern), Germany", "death_place": "Missouri, United States of America", "mother_id": null, "father_id": null, "partner_id": "GU0NG", "partner_name": "Maria Hugg", "ex_partners": [], "children": ["ZPJMU", "RGHB8", "H9RZY", "UZUNU"]}, "UZUNU": {"id": "UZUNU", "name": "Katherine Hug", "gender": "Female", "deceased": true, "birth": "Aug 20 1854", "birth_year": 1854, "death": "31", "birth_place": "St. Louis, Mo.", "death_place": "Missouri, United States of America", "mother_id": "GU0NG", "father_id": "V1ATC", "partner_id": "C4WXR", "partner_name": "George Sponsel", "ex_partners": [], "children": ["NTV1Y", "G03DW", "U7Q4U"]}, "GU0NG": {"id": "GU0NG", "name": "Maria Hugg", "gender": "Female", "deceased": true, "birth": "1821", "birth_year": 1821, "death": "Mar 29 1896", "birth_place": "Hanover, Germany", "death_place": "Missouri, USA", "mother_id": null, "father_id": null, "partner_id": "V1ATC", "partner_name": "George Jacob Hug", "ex_partners": [], "children": ["ZPJMU", "RGHB8", "H9RZY", "UZUNU"]}, "PKPZK": {"id": "PKPZK", "name": "Fay Winifred Kaufmann", "gender": "Female", "deceased": true, "birth": "7", "birth_year": 7, "death": "Mar 24 2008", "birth_place": "Missouri, USA", "death_place": "Missouri, USA", "mother_id": "QFN2C", "father_id": "N2EWT", "partner_id": "QM7H4", "partner_name": "Edward Duane  Sr Kaufmann Sr", "ex_partners": [], "children": ["PWZKY", "H5M6C", "X4VCL"]}, "QRNLV": {"id": "QRNLV", "name": "Donald Liske", "gender": "Male", "deceased": true, "birth": "Nov 27 1934", "birth_year": 1934, "death": "Mar 20 1987", "birth_place": "St Louis, Missouri", "death_place": "Dallas, Texas", "mother_id": "E3IG1", "father_id": "MDNZW", "partner_id": "C9HJJ", "partner_name": "Teresa Liske", "ex_partners": [], "children": []}, "NGYZH": {"id": "NGYZH", "name": "Susanna Pfeiffer", "gender": "Female", "deceased": true, "birth": "11", "birth_year": 11, "death": "29", "birth_place": "Bremen, Germany", "death_place": "Missouri, United States of America", "mother_id": "M5MB7", "father_id": "NGBF0", "partner_id": "SCRP7", "partner_name": "Antonius Rufinus Cuidon", "ex_partners": [], "children": ["K2UJU", "K2WR4", "A3SI1", "RF513", "DWQMX", "NBDBI"]}, "BLOY9": {"id": "BLOY9", "name": "William nicholas Rittman", "gender": "Male", "deceased": true, "birth": "Dec 5 1916", "birth_year": 1916, "death": "Feb 17 1956", "birth_place": "Pennsylvania", "death_place": "Louisiana, USA", "mother_id": "P47XJ", "father_id": "WELJJ", "partner_id": null, "partner_name": null, "ex_partners": ["EKAX0"], "children": ["V3NLT"]}, "UMB0U": {"id": "UMB0U", "name": "Anne Spansel", "gender": "Female", "deceased": true, "birth": "17", "birth_year": 17, "death": "13", "birth_place": "Prussia", "death_place": "Pennsylvania, USA", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": ["E4M55"], "children": ["US5U9", "VBLII", "T1YEU", "KFSUK", "C4WXR", "SRID3"]}, "WY863": {"id": "WY863", "name": "Henry Sponsel", "gender": "Male", "deceased": true, "birth": "1894", "birth_year": 1894, "death": "Jun 1945", "birth_place": "Missouri", "death_place": "Missouri, USA", "mother_id": null, "father_id": null, "partner_id": null, "partner_name": null, "ex_partners": [], "children": []}, "U7Q4U": {"id": "U7Q4U", "name": "Mary “Mamie” C Sponsel", "gender": "Female", "deceased": true, "birth": "Aug 1 1885", "birth_year": 1885, "death": "Mar 22 1962", "birth_place": "Missouri, United States of America", "death_place": "Missouri, United States of America", "mother_id": "UZUNU", "father_id": "C4WXR", "partner_id": "DWQMX", "partner_name": "Otto Cuidon", "ex_partners": [], "children": ["EKAX0", "U46Y7", "G3KVI", "QFN2C", "JEV48", "EAIFY"]}};
+</script>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// TREE LAYOUT ENGINE
+// ═══════════════════════════════════════════════════════
+
+let currentFilter = 'all';
+let currentScale = 1.0;
+let translateX = 0, translateY = 0;
+let isDragging = false, lastX = 0, lastY = 0;
+
+// ─── Build stats ───
+function buildStats() {
+  const people = Object.values(PEOPLE);
+  const total = people.length;
+  const deceased = people.filter(p => p.deceased).length;
+  const living = total - deceased;
+  const withDates = people.filter(p => p.birth_year);
+  const minYear = Math.min(...withDates.map(p => p.birth_year).filter(y => y > 100));
+  const maxYear = Math.max(...withDates.map(p => p.birth_year).filter(y => y < 2030));
+  document.getElementById('stats-bar').innerHTML = `
+    <div class="stat-item"><strong>${total}</strong> individuals</div>
+    <div class="stat-item"><strong>${living}</strong> living</div>
+    <div class="stat-item"><strong>${deceased}</strong> deceased</div>
+    <div class="stat-item">Spanning <strong>${minYear}–${maxYear}</strong></div>
+    <div class="stat-item">St. Louis, Missouri &amp; Europe</div>
+  `;
+}
+
+// ─── Person card HTML ───
+function cardHTML(pid) {
+  const p = PEOPLE[pid];
+  if (!p) return '';
+  
+  const cls = p.deceased ? 'deceased' : 'living';
+  const genderDot = p.gender === 'Male' ? 'male' : p.gender === 'Female' ? 'female' : '';
+  
+  let dates = '';
+  if (p.birth) dates += `<span class="birth-date">b. ${p.birth}</span>`;
+  if (p.death) dates += `${p.birth ? ' &mdash; ' : ''}d. <span class="death-date">${p.death}</span>`;
+  
+  let cleanName = p.name
+    .replace(/Sr\.?\s*$/, '').replace(/Jr\.?\s*$/, '')
+    .replace(/\s+Sr$/, '').replace(/\s+Jr$/, '')
+    .replace(/GERALD ROBERT/, 'Gerald Robert')
+    .replace(/JENNIE OR JANE/, 'Jennie / Jane')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  
+  // Shorten very long names
+  if (cleanName.length > 28) {
+    const parts = cleanName.split(' ');
+    if (parts.length >= 3) cleanName = parts[0] + ' ' + parts[parts.length-1];
+  }
+
+  const placeText = p.birth_place || '';
+  const shortPlace = placeText.split(',').slice(-2).map(s => s.trim()).join(', ');
+
+  return `<div class="person-card ${cls}" 
+    data-id="${pid}"
+    onmouseenter="showTooltip(event,'${pid}')"
+    onmouseleave="hideTooltip()"
+    onclick="focusPerson('${pid}')">
+    ${genderDot ? `<div class="gender-dot ${genderDot}"></div>` : ''}
+    <div class="person-name">${cleanName}</div>
+    ${dates ? `<div class="person-dates">${dates}</div>` : ''}
+    ${shortPlace ? `<div class="person-place">📍 ${shortPlace}</div>` : ''}
+  </div>`;
+}
+
+// ─── Couple unit HTML ───
+function coupleHTML(pid1, pid2) {
+  if (!pid2) return cardHTML(pid1);
+  return `<div class="couple-unit">
+    ${cardHTML(pid1)}
+    <div class="couple-connector"></div>
+    ${cardHTML(pid2)}
+  </div>`;
+}
+
+// ─── Recursive family group ───
+function familyGroupHTML(fatherPid, motherPid, depth, visited) {
+  const key = [fatherPid, motherPid].filter(Boolean).sort().join('-');
+  if (visited.has(key)) return '';
+  visited.add(key);
+  
+  if (depth > 6) return '';
+
+  const parentPid = fatherPid || motherPid;
+  const parent = PEOPLE[parentPid];
+  if (!parent) return '';
+
+  // Get children of this couple
+  let children = [];
+  if (fatherPid && motherPid) {
+    children = Object.values(PEOPLE).filter(p => 
+      (p.father_id === fatherPid && p.mother_id === motherPid) ||
+      (p.father_id === motherPid && p.mother_id === fatherPid)
+    ).map(p => p.id);
+  } else {
+    children = (parent.children || []).filter(cid => {
+      const c = PEOPLE[cid];
+      return c && !c.mother_id && !c.father_id || 
+             c && (c.father_id === parentPid || c.mother_id === parentPid);
+    });
+  }
+
+  // Remove duplicates and limit
+  children = [...new Set(children)].slice(0, 12);
+  
+  const couple = coupleHTML(fatherPid, motherPid || '');
+  
+  if (children.length === 0) {
+    return `<div class="family-unit">${couple}</div>`;
+  }
+
+  // Build children row
+  const childrenHTML = children.map(cid => {
+    const child = PEOPLE[cid];
+    if (!child) return '';
+    
+    // Does this child have a partner?
+    const partnerPid = child.partner_id && PEOPLE[child.partner_id] ? child.partner_id : null;
+    
+    // Get grandchildren
+    const gcKey = [cid, partnerPid].filter(Boolean).sort().join('-');
+    if (!visited.has(gcKey) && depth < 5) {
+      return `<div class="child-stem">
+        <div class="child-stem-line"></div>
+        ${familyGroupHTML(cid, partnerPid, depth + 1, visited)}
+      </div>`;
+    }
+    
+    return `<div class="child-stem">
+      <div class="child-stem-line"></div>
+      <div class="family-unit">${coupleHTML(cid, partnerPid || '')}</div>
+    </div>`;
+  }).join('');
+
+  const dropHeight = 24;
+
+  return `<div class="family-unit">
+    ${couple}
+    <div class="family-unit-drop" style="height:${dropHeight}px"></div>
+    <div class="family-unit-children" style="position:relative">
+      <div style="position:absolute;top:0;left:50%;transform:translateX(-50%);width:calc(100% - 180px);height:1.5px;background:var(--connector);max-width:90%;min-width:0"></div>
+      ${childrenHTML}
+    </div>
+  </div>`;
+}
+
+// ─── Build main tree display ───
+function buildTree() {
+  const root = document.getElementById('tree-root');
+  root.innerHTML = '';
+
+  // Define the main family branches to show
+  const mainBranches = [
+    // Bloss line
+    { father: 'RVI0V', mother: 'T14BA', label: 'Bloss Family' },
+    // Cuidon line  
+    { father: 'SCRP7', mother: 'NGYZH', label: 'Cuidon Family' },
+    // Sponsel line
+    { father: 'E4M55', mother: 'UMB0U', label: 'Sponsel Family' },
+    // Knight line
+    { father: 'VMO7Y', mother: 'W64OB', label: 'Knight Family' },
+    // Hug line
+    { father: 'V1ATC', mother: 'GU0NG', label: 'Hug Family' },
+  ];
+
+  const container = document.createElement('div');
+  container.style.cssText = 'display:flex;gap:80px;padding:20px;align-items:flex-start;flex-wrap:wrap;';
+
+  mainBranches.forEach(branch => {
+    const visited = new Set();
+    const html = familyGroupHTML(branch.father, branch.mother, 0, visited);
+    if (!html) return;
+    
+    const section = document.createElement('div');
+    section.style.cssText = 'flex-shrink:0;';
+    
+    // Branch title
+    const title = document.createElement('div');
+    title.style.cssText = `
+      font-family: 'Playfair Display', serif;
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--gold);
+      text-align: center;
+      margin-bottom: 20px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--gold-pale);
+      letter-spacing: 0.03em;
+    `;
+    title.innerHTML = `<span style="opacity:.5;font-size:14px;margin-right:8px">⸻</span>${branch.label}<span style="opacity:.5;font-size:14px;margin-left:8px">⸻</span>`;
+    
+    section.appendChild(title);
+    section.innerHTML += html;
+    container.appendChild(section);
+  });
+
+  root.appendChild(container);
+  applyFilter(currentFilter);
+}
+
+// ─── Filter ───
+function setFilter(f) {
+  currentFilter = f;
+  ['all','living','deceased'].forEach(x => {
+    document.getElementById('filter-'+x).classList.toggle('active', x === f);
+  });
+  applyFilter(f);
+}
+
+function applyFilter(f) {
+  document.querySelectorAll('.person-card').forEach(card => {
+    const pid = card.dataset.id;
+    const p = PEOPLE[pid];
+    if (!p) return;
+    card.classList.remove('dimmed');
+    if (f === 'living' && p.deceased) card.classList.add('dimmed');
+    if (f === 'deceased' && !p.deceased) card.classList.add('dimmed');
+  });
+}
+
+// ─── Tooltip ───
+const tooltip = document.getElementById('tooltip');
+
+function showTooltip(event, pid) {
+  const p = PEOPLE[pid];
+  if (!p) return;
+  
+  let cleanName = p.name
+    .replace(/GERALD ROBERT/, 'Gerald Robert')
+    .replace(/JENNIE OR JANE/, 'Jennie / Jane')
+    .trim();
+
+  let html = `<div class="tooltip-name">${cleanName}</div>`;
+  
+  if (p.birth) {
+    html += `<div class="tooltip-row"><span class="tooltip-label">Born:</span>${p.birth}</div>`;
+  }
+  if (p.birth_place) {
+    const sp = p.birth_place.split(',').slice(-2).map(s=>s.trim()).join(', ');
+    html += `<div class="tooltip-row"><span class="tooltip-label">Place:</span>${sp}</div>`;
+  }
+  if (p.death) {
+    html += `<div class="tooltip-row"><span class="tooltip-label">Died:</span>${p.death}</div>`;
+  }
+  if (p.death_place && p.deceased) {
+    const sp = p.death_place.split(',').slice(-2).map(s=>s.trim()).join(', ');
+    html += `<div class="tooltip-row"><span class="tooltip-label">Buried:</span>${sp}</div>`;
+  }
+  if (p.partner_name) {
+    html += `<div class="tooltip-row"><span class="tooltip-label">Partner:</span>${p.partner_name}</div>`;
+  }
+  const childCount = (p.children || []).length;
+  if (childCount > 0) {
+    html += `<div class="tooltip-row"><span class="tooltip-label">Children:</span>${childCount}</div>`;
+  }
+  if (p.deceased) {
+    html += `<div style="margin-top:6px;color:var(--ink-light);font-style:italic;font-size:11px;">† Deceased</div>`;
+  }
+  
+  tooltip.innerHTML = html;
+  tooltip.classList.add('visible');
+  
+  const x = Math.min(event.clientX + 12, window.innerWidth - 300);
+  const y = Math.min(event.clientY - 10, window.innerHeight - 200);
+  tooltip.style.left = x + 'px';
+  tooltip.style.top = y + 'px';
+}
+
+function hideTooltip() {
+  tooltip.classList.remove('visible');
+}
+
+// ─── Focus person ───
+function focusPerson(pid) {
+  document.querySelectorAll('.person-card').forEach(c => {
+    c.classList.remove('highlighted');
+  });
+  const card = document.querySelector(`[data-id="${pid}"]`);
+  if (card) {
+    card.classList.add('highlighted');
+    card.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+  }
+}
+
+// ─── Search ───
+const searchInput = document.getElementById('search-input');
+const searchResults = document.getElementById('search-results');
+
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.toLowerCase().trim();
+  if (!q || q.length < 2) { searchResults.style.display = 'none'; return; }
+  
+  const results = Object.values(PEOPLE)
+    .filter(p => p.name.toLowerCase().includes(q))
+    .slice(0, 10);
+  
+  if (results.length === 0) { searchResults.style.display = 'none'; return; }
+  
+  searchResults.innerHTML = results.map(p => {
+    const dec = p.deceased ? '†' : '';
+    const yr = p.birth_year || '';
+    return `<div class="search-result-item" onclick="selectSearchResult('${p.id}')">
+      <span class="search-result-name">${dec} ${p.name}</span>
+      <span class="search-result-meta">${yr}</span>
+    </div>`;
+  }).join('');
+  
+  searchResults.style.display = 'block';
+});
+
+function selectSearchResult(pid) {
+  searchResults.style.display = 'none';
+  searchInput.value = PEOPLE[pid]?.name || '';
+  focusPerson(pid);
+}
+
+document.addEventListener('click', (e) => {
+  if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+    searchResults.style.display = 'none';
+  }
+});
+
+// ─── Zoom & Pan ───
+const canvas = document.getElementById('tree-canvas');
+const container = document.getElementById('canvas-container');
+
+function applyTransform() {
+  canvas.style.transform = `translate(${translateX}px, ${translateY}px) scale(${currentScale})`;
+}
+
+function zoom(delta) {
+  if (delta === 0) {
+    currentScale = 0.65;
+    translateX = 0;
+    translateY = 0;
+  } else {
+    currentScale = Math.max(0.3, Math.min(2, currentScale + delta));
+  }
+  applyTransform();
+}
+
+container.addEventListener('mousedown', (e) => {
+  if (e.button !== 0) return;
+  isDragging = true;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  container.classList.add('dragging');
+  e.preventDefault();
+});
+
+document.addEventListener('mousemove', (e) => {
+  if (!isDragging) return;
+  translateX += e.clientX - lastX;
+  translateY += e.clientY - lastY;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  applyTransform();
+});
+
+document.addEventListener('mouseup', () => {
+  isDragging = false;
+  container.classList.remove('dragging');
+});
+
+container.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const delta = e.deltaY > 0 ? -0.08 : 0.08;
+  currentScale = Math.max(0.3, Math.min(2, currentScale + delta));
+  applyTransform();
+}, { passive: false });
+
+// ─── Touch support ───
+let lastTouchDist = 0;
+container.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 2) {
+    lastTouchDist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+  } else if (e.touches.length === 1) {
+    isDragging = true;
+    lastX = e.touches[0].clientX;
+    lastY = e.touches[0].clientY;
+  }
+}, { passive: true });
+
+container.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 2) {
+    const dist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    currentScale = Math.max(0.3, Math.min(2, currentScale * (dist / lastTouchDist)));
+    lastTouchDist = dist;
+    applyTransform();
+  } else if (isDragging && e.touches.length === 1) {
+    translateX += e.touches[0].clientX - lastX;
+    translateY += e.touches[0].clientY - lastY;
+    lastX = e.touches[0].clientX;
+    lastY = e.touches[0].clientY;
+    applyTransform();
+  }
+  e.preventDefault();
+}, { passive: false });
+
+container.addEventListener('touchend', () => { isDragging = false; }, { passive: true });
+
+// ─── Init ───
+document.addEventListener('DOMContentLoaded', () => {
+  buildStats();
+  buildTree();
+  // Start slightly zoomed out so whole tree is visible
+  currentScale = 0.55;
+  translateX = 20;
+  translateY = 20;
+  applyTransform();
+});
+</script>
+
+</body>
+</html>
